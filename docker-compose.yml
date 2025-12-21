@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  # This represents your EXISTING Main Backend (Django/etc)
+  # main-backend:
+  #   build: ./backend
+  #   ...
+
+  # This is the NEW AI Microservice
+  ai-module:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - DATABASE_URL=postgresql://user:password@db:5432/main_db
+      - AI_SERVICE_SECRET=${AI_SERVICE_SECRET} # Security Key
+    depends_on:
+      - db
+
+  # Shared Database with PGVector
+  db:
+    image: ankane/pgvector:latest # Postgres with Vector pre-installed
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=main_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

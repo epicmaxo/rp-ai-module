@@ -1,0 +1,63 @@
+{
+    "project_id": "PRJ-ALPHA",
+    "blocks": [
+        {
+            "block_id": "BLOCK-NORTH-01",
+            "formation": "Duvernay",
+            "target_gas_rate": 200,
+            "gcp_id": "GCP-01",
+            "wells": [
+                {
+                    "id": "W-101",
+                    "type_curve": "TC-HIGH-36",
+                    "status": "active",
+                    "spud_date": "2028-W12"
+                },
+                {
+                    "id": "W-102",
+                    "type_curve": "TC-HIGH-36",
+                    "status": "active",
+                    "spud_date": "2028-W13"
+                },
+                {
+                    "id": "W-103",
+                    "type_curve": "TC-MED-24",
+                    "status": "planned",
+                    "spud_date": "2029-W01"
+                }
+            ]
+        },
+        {
+            "block_id": "BLOCK-SOUTH-05",
+            "formation": "Montney",
+            "target_gas_rate": 150,
+            "gcp_id": "GCP-02",
+            "wells": [
+                {
+                    "id": "W-201",
+                    "type_curve": "TC-LOW-12",
+                    "status": "shut-in",
+                    "reason": "water_cut_limit"
+                },
+                {
+                    "id": "W-202",
+                    "type_curve": "TC-MED-24",
+                    "status": "active",
+                    "spud_date": "2028-W40"
+                }
+            ]
+        }
+    ],
+    "gcps": [
+        {
+            "id": "GCP-01",
+            "capacity_mmscf": 250,
+            "location": "Sector A"
+        },
+        {
+            "id": "GCP-02",
+            "capacity_mmscf": 180,
+            "location": "Sector B"
+        }
+    ]
+}

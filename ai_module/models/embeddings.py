@@ -1,0 +1,64 @@
+import os
+import numpy as np
+from typing import List, Dict, Any
+from openai import AsyncOpenAI
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class EmbeddingService:
+    def __init__(self):
+        self.api_key = os.getenv("OPENAI_API_KEY")
+        self.client = None
+        if self.api_key and "sk-" in self.api_key:
+             self.client = AsyncOpenAI(api_key=self.api_key)
+        
+        # Simple in-memory stricture: List of {"text": str, "vector": np.array, "metadata": dict}
+        self.vector_store = []
+
+    async def get_embedding(self, text: str) -> List[float]:
+        """Get vector embedding for a string."""
+        if not self.client:
+            # Return random vector for mock
+            return np.random.rand(1536).tolist()
+        
+        try:
+            response = await self.client.embeddings.create(
+                model="text-embedding-3-small",
+                input=text
+            )
+            return response.data[0].embedding
+        except Exception as e:
+            print(f"Error getting embedding: {e}")
+            return np.zeros(1536).tolist()
+
+    async def add_document(self, text: str, metadata: Dict[str, Any]):
+        """Add a document to the in-memory store."""
+        vector = await self.get_embedding(text)
+        self.vector_store.append({
+            "text": text,
+            "vector": np.array(vector),
+            "metadata": metadata
+        })
+
+    async def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
+        """Find most similar documents."""
+        if not self.vector_store:
+            return []
+
+        query_vector = np.array(await self.get_embedding(query))
+        
+        results = []
+        for doc in self.vector_store:
+            # Cosine similarity: (A . B) / (||A|| * ||B||)
+            # OpenAI embeddings are normalized, so dot product is sufficient approximation
+            score = np.dot(query_vector, doc["vector"])
+            results.append({
+                "score": score,
+                "text": doc["text"],
+                "metadata": doc["metadata"]
+            })
+        
+        # Sort by score desc
+        results.sort(key=lambda x: x["score"], reverse=True)
+        return results[:top_k]

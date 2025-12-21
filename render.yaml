@@ -1,0 +1,23 @@
+services:
+  # AI Module Web Service
+  - type: web
+    name: rptool-ai-module
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: oregon
+    plan: starter
+    branch: main
+    healthCheckPath: /
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: AI_SERVICE_SECRET
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: PORT
+        value: 8000
+
+# Note: Use Supabase for PostgreSQL with pgvector
+# Get DATABASE_URL from Supabase and add it as environment variable in Render

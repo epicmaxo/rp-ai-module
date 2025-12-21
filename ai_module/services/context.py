@@ -1,0 +1,103 @@
+import json
+from typing import List, Dict, Any
+import os
+from .ingestion import IngestionService
+from ..models.embeddings import EmbeddingService
+from ..models.pg_embeddings import PGVectorService
+
+class ContextManager:
+    def __init__(self):
+        self.ingestion = IngestionService()
+        
+        # Check for Database URL to switch to Production Mode
+        db_url = os.getenv("DATABASE_URL")
+        if db_url:
+            print("ContextManager: Using PGVector (Persistent).")
+            self.embeddings = PGVectorService(db_url)
+        else:
+            print("ContextManager: Using NumPy (Volatile).")
+            self.embeddings = EmbeddingService()
+
+        # In a real app, this vector store would be persistent (Pinecone, ChromaDB)
+        # Here we rely on the in-memory store in EmbeddingService
+
+    async def sync_all(self, project_id: str = "PRJ-ALPHA"):
+        """
+        Fetch all data and re-index vectors.
+        """
+        print(f"Syncing context for project {project_id}...")
+        
+        # 1. Fetch Data
+        blocks_data = await self.ingestion.fetch_project_data(project_id)
+        solver_data = await self.ingestion.fetch_latest_solver_run("Base Plan")
+        
+        # 2. Index
+        if blocks_data:
+            await self.ingest_blocks(blocks_data)
+        if solver_data:
+            await self.ingest_solver_run(solver_data)
+
+        print("Sync complete. Vectors indexed.")
+
+    async def ingest_blocks(self, blocks_data: Dict[str, Any]):
+        """Process and index block/well data directly."""
+        if "blocks" in blocks_data:
+            for block in blocks_data["blocks"]:
+                # Chunk: Block Info
+                text = f"Block {block.get('block_id')} (Formation: {block.get('formation')}) targets {block.get('target_gas_rate')} mmscf/d."
+                await self.embeddings.add_document(text, metadata={"type": "block", "id": block.get("block_id")})
+                
+                # Chunk: Wells
+                for well in block.get("wells", []):
+                    text = f"Well {well.get('id')} in {block.get('block_id')} is {well.get('status')} (Curve: {well.get('type_curve')})."
+                    await self.embeddings.add_document(text, metadata={"type": "well", "id": well.get("id")})
+
+    async def ingest_solver_run(self, solver_data: Dict[str, Any]):
+        """Process and index solver result data directly."""
+        if "weeks" in solver_data:
+            for week in solver_data["weeks"]:
+                # Only index interesting weeks (constraints or activations)
+                if week.get("constraints_hit") or week.get("well_activations"):
+                    text = (f"Week {week['week_number']}: "
+                            f"Production Gas={week['total_production']['gas']}. "
+                            f"Constraints: {', '.join(week['constraints_hit'])}. "
+                            f"Activations: {', '.join(week['well_activations'])}.")
+                    await self.embeddings.add_document(text, metadata={"type": "solver", "week": week['week_number']})
+
+    async def ingest_graphs(self, graph_data: Dict[str, Any]):
+        """Process and index graph definitions directly."""
+        # Check if single graph or list of graphs
+        graphs = graph_data.get("graphs", []) if "graphs" in graph_data else [graph_data]
+        
+        for graph in graphs:
+            # Create a rich textual description of the graph for vector search
+            title = graph.get("title", "Untitled Graph")
+            g_type = graph.get("type", "chart")
+            meta = graph.get("metadata", {})
+            annotations = graph.get("annotations", [])
+            
+            # Synthesize text for embedding
+            text = f"Graph '{title}' ({g_type}). Metadata: {meta}. "
+            if annotations:
+                notes = [f"{a.get('label')} at x={a.get('x')}" for a in annotations]
+                text += f"Key Events: {'; '.join(notes)}."
+            
+            # Index it
+            await self.embeddings.add_document(text, metadata={"type": "graph", "id": graph.get("graph_id")})
+
+
+    async def get_context(self, query: str, top_k: int = 5) -> Dict[str, Any]:
+        """
+        Retrieve relevant context for a query.
+        """
+        # Active Retrieval
+        results = await self.embeddings.search(query, top_k=top_k)
+        
+        # Format for LLM
+        context_snippets = [r["text"] for r in results]
+        
+        return {
+            "retrieved_info": context_snippets,
+            # We can also inject global summaries or strict constraints here
+            "system_note": "Context retrieved from active vector store."
+        }

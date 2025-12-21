@@ -1,0 +1,55 @@
+{
+    "graphs": [
+        {
+            "graph_id": "total_gas_forecast",
+            "title": "Total Gas Production Forecast (2029)",
+            "type": "line_chart",
+            "x_axis": "Weeks",
+            "y_axis": "Gas Rate (mmscf/d)",
+            "metadata": {
+                "scenario": "Base Plan 2029",
+                "confidence": "high"
+            },
+            "data": [
+                {
+                    "x": 1,
+                    "y": 450
+                },
+                {
+                    "x": 2,
+                    "y": 460
+                },
+                {
+                    "x": 3,
+                    "y": 460
+                },
+                {
+                    "x": 4,
+                    "y": 455
+                },
+                {
+                    "x": 5,
+                    "y": 450
+                },
+                {
+                    "x": 6,
+                    "y": 445
+                },
+                {
+                    "x": 7,
+                    "y": 440
+                },
+                {
+                    "x": 8,
+                    "y": 435
+                }
+            ],
+            "annotations": [
+                {
+                    "x": 3,
+                    "label": "GCP Constraint Hit"
+                }
+            ]
+        }
+    ]
+}

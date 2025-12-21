@@ -1,0 +1,57 @@
+{
+    "scenario": "Base Plan 2029",
+    "run_date": "2028-12-01",
+    "weeks": [
+        {
+            "week_number": 1,
+            "date": "2029-01-01",
+            "total_production": {
+                "gas": 450,
+                "liquid": 40,
+                "water": 12
+            },
+            "constraints_hit": [],
+            "well_activations": [
+                "W-103"
+            ]
+        },
+        {
+            "week_number": 2,
+            "date": "2029-01-08",
+            "total_production": {
+                "gas": 460,
+                "liquid": 41,
+                "water": 13
+            },
+            "constraints_hit": [],
+            "well_activations": []
+        },
+        {
+            "week_number": 3,
+            "date": "2029-01-15",
+            "total_production": {
+                "gas": 460,
+                "liquid": 41,
+                "water": 14
+            },
+            "constraints_hit": [
+                "GCP-01_capacity"
+            ],
+            "well_activations": []
+        },
+        {
+            "week_number": 4,
+            "date": "2029-01-22",
+            "total_production": {
+                "gas": 455,
+                "liquid": 40,
+                "water": 15
+            },
+            "constraints_hit": [
+                "GCP-01_capacity",
+                "water_disposal_limit"
+            ],
+            "well_activations": []
+        }
+    ]
+}
