@@ -9,4 +9,4 @@ tenacity==8.2.3
 pytest==7.4.4
 httpx
 asyncpg
-pgvector==0.26.0
+pgvector
