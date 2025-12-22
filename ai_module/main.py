@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from .endpoints import chat, summary, graph, ingest
+from .endpoints import chat, summary, graph, ingest, context
 from .middleware.auth import AuthMiddleware
 
 app = FastAPI(
@@ -16,6 +16,7 @@ app.include_router(chat.router)
 app.include_router(summary.router)
 app.include_router(graph.router)
 app.include_router(ingest.router)
+app.include_router(context.router)
 
 @app.on_event("startup")
 async def startup_event():

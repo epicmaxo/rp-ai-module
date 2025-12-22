@@ -6,9 +6,12 @@ from pydantic import BaseModel
 from typing import Dict, Any, Optional
 from ..models.llm_model import LLMService
 from ..services.context import ContextManager
+from ..services.context_tracker import ContextTracker
+from ..schemas.context import ChatRequest as ContextChatRequest
 
 router = APIRouter()
 llm_service = LLMService()
+context_tracker = ContextTracker()
 
 # Preload fixtures for demo context if not provided
 FIXTURES_DIR = Path(__file__).parent.parent.parent / "data" / "fixtures"
@@ -28,6 +31,9 @@ class ChatRequest(BaseModel):
 async def chat_endpoint(request: ChatRequest):
     """
     Answer a question using retrieved context from the active vector store.
+    
+    LEGACY: Accepts simple question without user context.
+    For context-aware responses, use /chat/contextual instead.
     """
     try:
         # Initialize Context Manager (singleton pattern in real app)
@@ -42,6 +48,53 @@ async def chat_endpoint(request: ChatRequest):
             context = request.context
 
         response = await llm_service.generate_answer(request.question, context)
+        return response
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/chat/contextual")
+async def contextual_chat_endpoint(request: ContextChatRequest):
+    """
+    Context-aware chat endpoint.
+    Uses user's current page/graph/scenario to provide relevant answers.
+    
+    Frontend should send user_id, session_id, and current context.
+    """
+    try:
+        ctx_manager = ContextManager()
+        
+        # Get user's current context if not provided in request
+        if not request.context:
+            user_context = await context_tracker.get_context(request.user_id, request.session_id)
+        else:
+            user_context = request.context.dict() if hasattr(request.context, 'dict') else request.context
+        
+        # Build search query with context filters
+        search_filters = {}
+        if user_context:
+            if user_context.get('scenario_id'):
+                search_filters['scenario_id'] = user_context['scenario_id']
+            if user_context.get('graph_id'):
+                search_filters['graph_id'] = user_context['graph_id']
+        
+        # Retrieve relevant context from vector store
+        retrieved_context = await ctx_manager.get_context(
+            request.question,
+            filters=search_filters
+        )
+        
+        # Add user context metadata to the response
+        retrieved_context['user_context'] = user_context
+        
+        response = await llm_service.generate_answer(request.question, retrieved_context)
+        
+        # Include context metadata in response
+        response['context_used'] = {
+            'page': user_context.get('page') if user_context else None,
+            'scenario_id': user_context.get('scenario_id') if user_context else None,
+            'graph_id': user_context.get('graph_id') if user_context else None
+        }
+        
         return response
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
