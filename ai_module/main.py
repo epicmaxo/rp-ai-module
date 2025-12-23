@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from .endpoints import chat, summary, graph, ingest, context
 from .middleware.auth import AuthMiddleware
 
@@ -6,6 +7,15 @@ app = FastAPI(
     title="RPTool AI Module",
     description="Independent AI module for interpreting RPTool solver outputs and graphs.",
     version="1.0.0"
+)
+
+# CORS Middleware (must be before auth middleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # In production, specify exact origins
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Security Middleware
