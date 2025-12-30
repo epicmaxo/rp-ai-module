@@ -176,7 +176,7 @@ POST /context/update
 
 The AI has expert-level knowledge of:
 
-**Solver Logic:**
+**Solver Logic:**   
 - Week-by-week allocation process
 - Priority rules (GCPs, parent wells, MPBs)
 - Conflict resolution (capacity limits, constraints)

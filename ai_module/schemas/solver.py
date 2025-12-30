@@ -3,16 +3,38 @@ from pydantic import BaseModel, Field
 from .base import BaseMetadata
 
 class ProductionStats(BaseModel):
-    gas: float
-    liquid: float
-    water: float
+    gas: float = 0.0
+    condensate: float = 0.0
+    water: float = 0.0
+
+class ComponentStats(BaseModel):
+    capacity: float = 0.0
+    from_primary: float = 0.0
+    from_mpbs: float = 0.0
+    total: float = 0.0
+
+class FacilityStats(BaseModel):
+    gas: ComponentStats
+    water: ComponentStats
+    condensate: ComponentStats
+    constraints: List[str] = Field(default_factory=list)
+
+class GcpStats(BaseModel):
+    gcp_id: str
+    gas: ComponentStats
+    water: ComponentStats
+    condensate: ComponentStats
 
 class WeeklyResult(BaseModel):
-    week_number: int = Field(..., ge=1, le=52)
+    week_number: int = Field(..., ge=0)  # Allow week 0
     date: str
-    total_production: ProductionStats
-    constraints_hit: List[str] = Field(default_factory=list, description="List of bottlenecks encountered")
-    well_activations: List[str] = Field(default_factory=list, description="Wells turned on this week")
+    scenario: FacilityStats = Field(..., description="Scenario Level (Central Facility) Stats")
+    gcps: List[GcpStats] = Field(default_factory=list, description="List of GCPs")
+    
+    # Keeping these for backward compatibility/simpler views if needed, 
+    # but likely the 'scenario' field above replaces 'total_production'
+    # constraints_hit: List[str] = Field(default_factory=list) 
+    # well_activations: List[str] = Field(default_factory=list)
 
 class SolverOutput(BaseMetadata):
     scenario: str
