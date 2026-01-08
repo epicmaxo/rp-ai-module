@@ -7,14 +7,17 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class EmbeddingService:
+    # Singleton storage for in-memory mode (shared across instances)
+    _shared_store = []
+
     def __init__(self):
         self.api_key = os.getenv("OPENAI_API_KEY")
         self.client = None
         if self.api_key and "sk-" in self.api_key:
              self.client = AsyncOpenAI(api_key=self.api_key)
         
-        # Simple in-memory stricture: List of {"text": str, "vector": np.array, "metadata": dict}
-        self.vector_store = []
+        # Access the shared class variable
+        self.vector_store = EmbeddingService._shared_store
 
     async def get_embedding(self, text: str) -> List[float]:
         """Get vector embedding for a string."""

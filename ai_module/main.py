@@ -45,6 +45,16 @@ async def startup_event():
             print("Vector DB Initialized.")
         except Exception as e:
             print(f"Failed to initialize Vector DB: {e}")
+            
+    # Always sync fixtures on startup (for demo/dev consistency)
+    from .services.context import ContextManager
+    try:
+        print("Pre-loading data fixtures...")
+        ctx = ContextManager()
+        await ctx.sync_all()
+        print("Data fixtures loaded.")
+    except Exception as e:
+        print(f"Failed to load fixtures: {e}")
 
 @app.get("/")
 async def root():

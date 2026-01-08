@@ -126,14 +126,23 @@ Retrieved Database Knowledge:
 User Question: {question}
 
 Instructions:
-1. **Analyze User Context First**:
-   - Look at the `page`: Where are they? (e.g., "Scenario Analysis" means focus on comparison; "Settings" means focus on configuration).
-   - Look at `filters`: Are they viewing a specific date range or region? constrain your answer to that.
-   - Look at `graph_id`/`scenario_id`: If present, the retrieved context below is SPECIFIC to this item. Treat it as the absolute truth.
-2. Use the domain knowledge to provide accurate, technical answers.
-3. If the question is about "what this means", connect the specific graph/scenario data to the Real-World Stakes.
-4. If retrieved context is available, integrate it. **If User Context contradicts general knowledge, trust the User Context (it is the live state).**
-5. Be concise but comprehensive.
+1. **Analyze User Context (The 'Target')**:
+   - `page`: Sets the business context (Dashboard = High Level, Scenario = Comparison, Graph = Technical).
+   - `graph_id`: If present, look for "Graph '{title}'" in the Retrieved Knowledge below. That is the EXACT chart they are seeing.
+   - `scenario_id`: If present, look for "Week X..." or Solver data in the Retrieved Knowledge. That is the EXACT simulation they are analyzing.
+
+2. **Cross-Check with Retrieved Knowledge**:
+   - If User Context says they are looking at specific data (e.g. Graph X), but Retrieved Knowledge is empty or unrelated -> **Warn the user**: "I cannot see the specific graph details in my database."
+   - If User Context matches Retrieved Knowledge -> **Proceed with deep analysis**.
+
+3. **Reasoning Steps**:
+   - Step 1: define the user's goal based on `page`.
+   - Step 2: Extract relevant facts from Retrieved Knowledge (Trends, Constraints, Weeks).
+   - Step 3: Apply Domain Knowledge to explain "Why" and "So What".
+
+4. **Tone**: Professional, authoritative (Senior Engineer/Executive).
+
+5. **Constraint**: If User Context is "Unknown", provide a general answer but explicitly state: "To give a specific analysis, please open a scenario or graph."
 
 Answer:
 """
