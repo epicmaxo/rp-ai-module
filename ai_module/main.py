@@ -9,17 +9,17 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# CORS Middleware (must be before auth middleware)
+# Security Middleware
+app.add_middleware(AuthMiddleware)
+
+# CORS Middleware (Added last to run first)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, specify exact origins
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Security Middleware
-app.add_middleware(AuthMiddleware)
 
 # Router Inclusion
 app.include_router(chat.router)
