@@ -81,20 +81,35 @@ class PGVectorService:
         finally:
             await conn.close()
 
-    async def search(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+    async def search(self, query: str, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         """
-        Semantic search via Cosine Distance (<=>).
+        Semantic search via Cosine Distance (<=>) with optional metadata filtering.
         """
         embedding = await self._get_embedding(query)
         
         conn = await self._get_conn()
         try:
-            rows = await conn.fetch("""
+            # Dynamic query construction
+            sql = """
                 SELECT content, metadata, 1 - (embedding <=> $1) as score
                 FROM ai_context
-                ORDER BY embedding <=> $1
-                LIMIT $2
-            """, embedding, top_k)
+            """
+            args = [embedding]
+            
+            if filters:
+                # Add WHERE clause: metadata currently contains the subset passed in 'filters'
+                # Postgres JSONB containment operator: @>
+                sql += " WHERE metadata @> $2"
+                args.append(json.dumps(filters))
+                
+                # Limit arg index shifts
+                sql += " ORDER BY embedding <=> $1 LIMIT $3"
+                args.append(top_k)
+            else:
+                sql += " ORDER BY embedding <=> $1 LIMIT $2"
+                args.append(top_k)
+
+            rows = await conn.fetch(sql, *args)
             
             results = []
             for row in rows:

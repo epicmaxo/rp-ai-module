@@ -77,8 +77,13 @@ class LLMService:
         if "risk" in question.lower() or "financial" in question.lower() or "business" in question.lower():
              persona = PERSONA_EXECUTIVE
 
-        # Serialize context for the prompt
-        context_str = json.dumps(context.get("retrieved_info", context), indent=2)
+        # Extract parts for clearer prompting
+        retrieved_data = context.get("retrieved_info", []) if isinstance(context, dict) else context
+        user_context_data = context.get("user_context", "Unknown") if isinstance(context, dict) else "None"
+
+        # Serialize
+        context_str = json.dumps(retrieved_data, indent=2)
+        user_context_str = json.dumps(user_context_data, indent=2)
         
         user_prompt = QA_DOMAIN_TEMPLATE.format(
             persona=persona,
@@ -86,6 +91,7 @@ class LLMService:
             component_relationships=COMPONENT_RELATIONSHIPS,
             real_world_stakes=REAL_WORLD_STAKES,
             context=context_str,
+            user_context=user_context_str,
             question=question
         )
         

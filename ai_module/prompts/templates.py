@@ -117,18 +117,23 @@ Domain Knowledge - Component Relationships:
 Domain Knowledge - Real-World Stakes:
 {real_world_stakes}
 
-Retrieved Context (if available):
+User Context (What they are looking at):
+{user_context}
+
+Retrieved Database Knowledge:
 {context}
 
 User Question: {question}
 
 Instructions:
-1. Use the domain knowledge to provide accurate, technical answers.
-2. If the question is about "how the solver works", reference the decision logic.
-3. If the question is about "why something happened", explain using component relationships and conflict resolution.
-4. If the question is about "what this means for the business", reference real-world stakes.
-5. If retrieved context is available, integrate it with domain knowledge.
-6. Be concise but comprehensive.
+1. **Analyze User Context First**:
+   - Look at the `page`: Where are they? (e.g., "Scenario Analysis" means focus on comparison; "Settings" means focus on configuration).
+   - Look at `filters`: Are they viewing a specific date range or region? constrain your answer to that.
+   - Look at `graph_id`/`scenario_id`: If present, the retrieved context below is SPECIFIC to this item. Treat it as the absolute truth.
+2. Use the domain knowledge to provide accurate, technical answers.
+3. If the question is about "what this means", connect the specific graph/scenario data to the Real-World Stakes.
+4. If retrieved context is available, integrate it. **If User Context contradicts general knowledge, trust the User Context (it is the live state).**
+5. Be concise but comprehensive.
 
 Answer:
 """

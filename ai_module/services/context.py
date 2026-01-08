@@ -54,6 +54,8 @@ class ContextManager:
 
     async def ingest_solver_run(self, solver_data: Dict[str, Any]):
         """Process and index solver result data directly."""
+        scenario_id = solver_data.get("scenario", "Base Plan") # Default or extract from top level
+        
         if "weeks" in solver_data:
             for week in solver_data["weeks"]:
                 # Only index interesting weeks (constraints or activations)
@@ -62,7 +64,14 @@ class ContextManager:
                             f"Production Gas={week['total_production']['gas']}. "
                             f"Constraints: {', '.join(week['constraints_hit'])}. "
                             f"Activations: {', '.join(week['well_activations'])}.")
-                    await self.embeddings.add_document(text, metadata={"type": "solver", "week": week['week_number']})
+                    await self.embeddings.add_document(
+                        text, 
+                        metadata={
+                            "type": "solver", 
+                            "week": week['week_number'],
+                            "scenario_id": scenario_id
+                        }
+                    )
 
     async def ingest_graphs(self, graph_data: Dict[str, Any]):
         """Process and index graph definitions directly."""
@@ -86,12 +95,12 @@ class ContextManager:
             await self.embeddings.add_document(text, metadata={"type": "graph", "id": graph.get("graph_id")})
 
 
-    async def get_context(self, query: str, top_k: int = 5) -> Dict[str, Any]:
+    async def get_context(self, query: str, top_k: int = 5, filters: Dict[str, Any] = None) -> Dict[str, Any]:
         """
-        Retrieve relevant context for a query.
+        Retrieve relevant context for a query with optional filtering.
         """
         # Active Retrieval
-        results = await self.embeddings.search(query, top_k=top_k)
+        results = await self.embeddings.search(query, top_k=top_k, filters=filters)
         
         # Format for LLM
         context_snippets = [r["text"] for r in results]

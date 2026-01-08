@@ -41,8 +41,8 @@ class EmbeddingService:
             "metadata": metadata
         })
 
-    async def search(self, query: str, top_k: int = 3) -> List[Dict[str, Any]]:
-        """Find most similar documents."""
+    async def search(self, query: str, top_k: int = 3, filters: Dict[str, Any] = None) -> List[Dict[str, Any]]:
+        """Find most similar documents with optional filtering."""
         if not self.vector_store:
             return []
 
@@ -50,6 +50,14 @@ class EmbeddingService:
         
         results = []
         for doc in self.vector_store:
+            # Filter check: if filters provided, doc metadata must contain all filter k/v pairs
+            if filters:
+                 # Check if filter is subset of metadata
+                 # All items in filters must match items in doc['metadata']
+                 matches = all(item in doc["metadata"].items() for item in filters.items())
+                 if not matches:
+                     continue
+
             # Cosine similarity: (A . B) / (||A|| * ||B||)
             # OpenAI embeddings are normalized, so dot product is sufficient approximation
             score = np.dot(query_vector, doc["vector"])
