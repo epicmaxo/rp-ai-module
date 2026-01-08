@@ -11,7 +11,8 @@ from ..prompts.templates import (
     PERSONA_EXECUTIVE,
     COT_SOLVER_SUMMARY_TEMPLATE,
     COT_GRAPH_EXPLANATION_TEMPLATE,
-    QA_DOMAIN_TEMPLATE
+    QA_DOMAIN_TEMPLATE,
+    DATA_ANALYSIS_INSTRUCTIONS
 )
 from ..prompts.domain_knowledge import (
     SOLVER_DECISION_LOGIC,
@@ -92,6 +93,7 @@ class LLMService:
             real_world_stakes=REAL_WORLD_STAKES,
             context=context_str,
             user_context=user_context_str,
+            data_analysis_instructions=DATA_ANALYSIS_INSTRUCTIONS,
             question=question
         )
         

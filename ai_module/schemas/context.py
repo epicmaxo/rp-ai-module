@@ -14,7 +14,8 @@ class UserContext(BaseModel):
     graph_id: Optional[str] = None
     section: Optional[str] = None  # e.g., "production", "constraints", "wells"
     filters: Optional[Dict[str, Any]] = None  # Any active filters
-    visible_data: Optional[Dict[str, Any]] = None # Direct injection of frontend data (e.g. graph points)
+    visible_data: Optional[Dict[str, Any]] = None # (Legacy) Direct injection
+    app_data: Optional[Dict[str, Any]] = None # (New) Full application state injection (Registry)
     timestamp: Optional[datetime] = None
 
 class ChatRequest(BaseModel):

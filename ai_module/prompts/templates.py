@@ -102,25 +102,55 @@ Instructions:
 Explanation:
 """
 
+# DATA ANALYSIS INSTRUCTIONS (For Direct Data Injection)
+DATA_ANALYSIS_INSTRUCTIONS = """
+You have access to valid Application Data (`app_data`) directly from the user's screen.
+This data is the source of truth. You must analyze it to answer the question.
+
+### data structure guide
+1. **Dashboard Scenarios** (`dashboard_scenarios`): List of all projects.
+   - To compare: Iterate through list, check `kpis.npv`, `kpis.gas_recovery`
+   - To find best: Sort by relevant KPI.
+
+2. **Scenario Output** (`current_scenario_output`): Time-series data for ONE scenario.
+   - `dates`: Array of week dates.
+   - `gas_production`: Array of weekly gas values.
+   - `cumulative_gas`: Array of running total.
+   - **Calculations**:
+     - *Total Volume*: Sum of `gas_production` / 1000 (for BCF).
+     - *Plateau Duration*: Count weeks where `gas_production` >= target_rate.
+     - *Decline Rate*: Calculate % drop from peak year to end year.
+
+3. **GCP Details** (`current_gcp_detail`): Specific facility metrics.
+   - Check `capacity_utilization` array for bottlenecks (values > 95%).
+
+### reasoning framework
+1. **Identify Data Source**: Which key in `app_data` matches the user's question?
+2. **Perform Operations**:
+   - If "Trend": Look at time-series arrays.
+   - If "Total/Sum": Aggregate array values.
+   - If "Compare": Look at multiple objects in list.
+3. **Contextualize**: Relate these numbers back to the User Persona (Engineer/Executive).
+"""
+
 # CHAT Endpoint Template (General Q&A with Full Domain Knowledge)
 QA_DOMAIN_TEMPLATE = """
 {persona}
 
 You are answering a user question about the RPTool solver and field development planning.
 
-Domain Knowledge - Solver Decision Logic:
+Domain Knowledge:
 {solver_logic}
-
-Domain Knowledge - Component Relationships:
 {component_relationships}
-
-Domain Knowledge - Real-World Stakes:
 {real_world_stakes}
 
-User Context (What they are looking at):
+User Context (live state):
 {user_context}
 
-Retrieved Database Knowledge:
+DATA ANALYSIS PROTOCOL:
+{data_analysis_instructions}
+
+Retrieved Database Knowledge (Historical/Static):
 {context}
 
 User Question: {question}
@@ -128,21 +158,21 @@ User Question: {question}
 Instructions:
 1. **Analyze User Context (The 'Target')**:
    - `page`: Sets the business context.
-   - `visible_data`: **HIGHEST PRIORITY**. This is the raw data currently on the user's screen (e.g. the actual graph points). Analyze this directly.
-   - `graph_id`/`scenario_id`: If `visible_data` is missing, use these IDs to look up data in the Retrieved Knowledge.
+   - `app_data` (or `visible_data`): **HIGHEST PRIORITY**. This is the raw JSON data currently on the user's screen.
+   - `graph_id`/`scenario_id`: If `app_data` is missing, use these IDs to look up data in the Retrieved Database Knowledge.
 
 2. **Cross-Check**:
-   - If `visible_data` is provided -> **Use it**. It supersedes retrieved database knowledge.
-   - If `visible_data` is empty -> Fallback to using `graph_id` to find Retrieved Knowledge.
+   - If `app_data` is provided -> **EXECUTE DATA ANALYSIS PROTOCOL**. Calculate answers from the JSON.
+   - If `app_data` is empty -> Fallback to using `graph_id` to find Retrieved Knowledge.
 
 3. **Reasoning Steps**:
-   - Step 1: Check `visible_data` for immediate insights.
+   - Step 1: Check `app_data` for immediate insights. Perform sums/counts/sorts if needed.
    - Step 2: If needed, Check Retrieved Knowledge for historical context or metadata.
-   - Step 3: Apply Domain Knowledge to explain.
+   - Step 3: Apply Domain Knowledge to explain "Why" and "So What".
 
 4. **Tone**: Professional, authoritative.
 
-5. **Constraint**: If no data (no visible_data AND no retrieved_info), state: "I don't have enough data to analyze this specific view."
+5. **Constraint**: If no data (no app_data AND no retrieved_info), state: "I don't have enough data to analyze this specific view."
 
 Answer:
 """
