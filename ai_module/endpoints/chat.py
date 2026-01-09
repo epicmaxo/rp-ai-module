@@ -99,8 +99,9 @@ async def contextual_chat_endpoint(request: ContextChatRequest, background_tasks
         
         # 3. Generate Answer
         # We pass the "Brain A" context ref so the LLM knows what user is looking at.
+        # AND user_id for secure tool execution.
         retrieved_context['user_context'] = user_context_map
-        response = await llm_service.generate_answer(request.question, retrieved_context)
+        response = await llm_service.generate_answer(request.question, retrieved_context, user_id=request.user_id)
         
         # 4. Response Metadata
         response['sources_used'] = list(set(r['text'].split("]")[0].replace("[", "") for r in retrieved_context.get('retrieved_info', [])))

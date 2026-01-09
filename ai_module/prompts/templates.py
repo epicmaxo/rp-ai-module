@@ -149,10 +149,20 @@ If `app_data` contains `dashboard_scenarios` (List):
 2. **Detailed Simulation** (`current_scenario_output`): The deep math source (Production, Water, Constraints).
 3. **Graph View** (`visible_graph`): Real-time visual data.
 
-### REASONING PIPELINE
-1. **Locate Data**: Find the specific array in `app_data`.
-2. **Calculate**: EXECUTE the Math Recipe above. Show your work.
-3. **Conclude**: State the answer clearly.
+### 4. DATABASE QUERY RECIPE (The "Memory" Access)
+If the user asks for **Historical Data**, **Sorting**, **Filtering**, or **Finding** items NOT on the screen:
+- **Strategy**: Use the `query_database` tool.
+- **Rules**:
+  1. **Sort**: If user says "Best NPV", sort by `npv` DESC.
+     - `sort_by="npv", order="DESC", limit=1`
+  2. **Filter**: If user says "Show me high capital plans", filter where `capital > 500`.
+     - `filter_json={"capital": 500}` (Wait, JSONB defaults to equality/contains. For ranges, fetch sorted and filter in python, OR just fetch top/bottom).
+     - *Correction*: For range queries (buffer < 10%), use SORTing to find the extremes.
+  3. **Find**: If user asks about "Scenario X" and it's not in `app_data`, query the `scenarios` table for `id="Scenario X"`.
+
+**Examples**:
+- "What is my best scenario?" -> `query_database(table="scenarios", sort_by="npv", order="DESC")`
+- "Show me the logs for GCP-1" -> `query_database(table="events", filter_json={"gcp_id": "GCP-1"})`
 """
 
 

@@ -32,6 +32,7 @@ class IngestPayload(BaseModel):
     version: int
     user_id: str
     entities: Dict[str, Any] # The core data: { "scenarios": [...], "users": [...] }
+    relationships: Optional[Dict[str, Any]] = None # Allow relationships from frontend
     extra_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="metadata")
 
 class UserContext(BaseModel):

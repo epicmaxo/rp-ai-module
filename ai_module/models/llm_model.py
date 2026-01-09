@@ -70,11 +70,11 @@ class LLMService:
         except Exception as e:
             raise e
 
-    async def generate_answer(self, question: str, context: Dict[str, Any]) -> Dict[str, str]:
+    async def generate_answer(self, question: str, context: Dict[str, Any], user_id: str = None) -> Dict[str, str]:
         """
-        Answer utilizing domain knowledge and DATABASE TOOLS.
+        Answer utilizing domain knowledge and DATABASE TOOLS with SECURITY.
         """
-        # ... (Persona logic same as before) ...
+        # ... (Persona logic) ...
         persona = PERSONA_ENGINEER
         if "risk" in question.lower() or "financial" in question.lower() or "business" in question.lower():
              persona = PERSONA_EXECUTIVE
@@ -96,18 +96,18 @@ class LLMService:
             question=question
         )
         
-        system_prompt = "You are an expert AI assistant. You have access to the database via tools."
+        system_prompt = "You are an expert AI assistant. You have access to the database via tools. ALWAYS use query_database if the user asks for sorting, filtering, or finding specific items."
 
         # Define Tool
         db_tool = {
             "type": "function",
             "function": {
                 "name": "query_database",
-                "description": "Query the AI Context Database with sorting and filtering. Use this to find specific scenarios, graphs, or logs.",
+                "description": "Query the AI Context Database with sorting and filtering.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "table_name": {"type": "string", "description": "Table to query (e.g. 'scenarios', 'graphs', 'dashboard_scenarios'). System automatically adds 'ai_' prefix."},
+                        "table_name": {"type": "string", "description": "The entity key (e.g. 'scenarios', 'gcps'). Do NOT add 'ai_' prefix."},
                         "filter_json": {"type": "string", "description": "JSON string for filtering metadata (e.g. '{\"npv\": 500}')."},
                         "sort_by": {"type": "string", "description": "Field name to sort by (e.g. 'npv', 'date')."},
                         "order": {"type": "string", "enum": ["ASC", "DESC"], "default": "DESC"},
@@ -148,7 +148,8 @@ class LLMService:
                         filter_json=f_json,
                         sort_by=args.get("sort_by"),
                         order=args.get("order", "DESC"),
-                        limit=args.get("limit", 5)
+                        limit=args.get("limit", 5),
+                        user_id=user_id # <--- PASS SECURITY CONTEXT
                     )
                     
                     tool_outputs.append({
