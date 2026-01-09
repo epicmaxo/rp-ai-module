@@ -102,6 +102,8 @@ Instructions:
 Explanation:
 """
 
+# DATA ANALYSIS INSTRUCTIONS (Strict Frontend Priority)
+DATA_ANALYSIS_INSTRUCTIONS = """
 ### CRITICAL PROTOCOL: FRONTEND CONTEXT IS KING
 You are a "Context-Aware" AI. You do NOT query a database for the user's status.
 You query the `app_data` JSON provided below. **This JSON is the user's eyes.**
