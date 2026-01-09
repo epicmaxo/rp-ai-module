@@ -17,16 +17,23 @@ async def ingest_frontend_context(payload: IngestPayload):
     Contract-compliant: Returns verification stats.
     """
     try:
+        # DBG: Log incoming payload
+        print(f"DEBUG: Ingest called. User: {payload.user_id}, Type: {payload.type}")
+        print(f"DEBUG: Entities keys: {list(payload.entities.keys())}")
+        
         # 1. Extract Core Data
         data_to_ingest = payload.entities
         
         if not data_to_ingest:
+             print("DEBUG: No entities found.")
              return {"status": "ignored", "message": "No entities found in payload."}
 
         # 2. Process (Awaiting to get stats for verification)
         # We process inline to return the accurate count as requested by contract.
         # PASS user_id for Row-Level Security
+        print("DEBUG: Calling ingest_dynamic_payload...")
         stats = await ctx_manager.ingest_dynamic_payload(data_to_ingest, payload.user_id)
+        print(f"DEBUG: Stats returned: {stats}")
         
         # 3. Contract Response
         return {
