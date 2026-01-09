@@ -178,6 +178,9 @@ Domain Knowledge:
 {component_relationships}
 {real_world_stakes}
 
+### APP NAVIGATION & ACTIONS (HOW TO GUIDE THE USER)
+{navigation_guide}
+
 ### LIVE USER CONTEXT (SOURCE OF TRUTH)
 The user is currently on page: "{user_context}".
 **INJECTED APP DATA**:

@@ -186,6 +186,49 @@ Based on how the tool is used, these are the top concerns in priority order:
 5. **Flexibility/buffer** — Plans with zero margin fail when anything goes wrong (permit delay, well underperformance, equipment failure).
 """
 
+NAVIGATION_GUIDE = """
+# Application Navigation & User Guide
+
+## Core Pages & Locations
+1. **Dashboard** (`/dashboard`): 
+   - View list of all Scenarios.
+   - Action: **"Create New Scenario"** button (Top Right).
+   - Action: **"Compare Scenarios"** (Select multiple -> Compare).
+
+2. **Scenario Design** (`/scenario/[id]/design`):
+   - Configure the inputs (GCPs, Wells, Type Curves).
+   - Locations: 
+     - "GCP List" (Left Sidebar).
+     - "Add MPB" (Inside GCP details).
+     - "Type Curve Settings" (Right Panel).
+   - Action: **"Run Simulation"** (Bottom Right CTA).
+
+3. **Simulation Results** (`/scenario/[id]/results`):
+   - Charts & Graphs (Production, Water, Constraints).
+   - "Summary Tab": High-level KPIs.
+   - "Deep Dive Tab": Week-by-week data grid.
+
+## How-To Guides (User Actions)
+
+**How to Create a Scenario:**
+1. Go to **Dashboard**.
+2. Click **"New Scenario"**.
+3. Choose "Design Mode" (for AI assistance) or "Rating Mode" (for manual specs).
+4. Enter Name & Start Date.
+
+**How to Fix a Constraint:**
+1. Identify the constraint (e.g. "Water Limit").
+2. Go to **Design Mode**.
+3. Select the relevant **GCP** or **Central Facility**.
+4. Increase the `water_limit` or add `water_handling_capacity`.
+5. Re-run Simulation.
+
+**How to Check Why Production Dropped:**
+1. Go to **Results** -> **Deep Dive**.
+2. Scroll to the week of the drop.
+3. Look for red flags in the "Constraints" column.
+"""
+
 # Mapping to Endpoints:
 # - CHAT: Uses all knowledge for general Q&A about solver logic, relationships, and stakes
 # - SUMMARY: Uses ALARM_DEFINITIONS, OUTCOME_INDICATORS, and REAL_WORLD_STAKES to interpret solver results

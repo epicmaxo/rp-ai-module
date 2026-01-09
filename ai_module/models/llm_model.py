@@ -19,7 +19,8 @@ from ..prompts.domain_knowledge import (
     ALARM_DEFINITIONS,
     OUTCOME_INDICATORS,
     COMPONENT_RELATIONSHIPS,
-    REAL_WORLD_STAKES
+    REAL_WORLD_STAKES,
+    NAVIGATION_GUIDE
 )
 
 # Load environment variables
@@ -90,6 +91,7 @@ class LLMService:
             solver_logic=SOLVER_DECISION_LOGIC,
             component_relationships=COMPONENT_RELATIONSHIPS,
             real_world_stakes=REAL_WORLD_STAKES,
+            navigation_guide=NAVIGATION_GUIDE, # <--- NEW: Pass the guide
             context=context_str,
             user_context=user_context_str,
             data_analysis_instructions=DATA_ANALYSIS_INSTRUCTIONS,
