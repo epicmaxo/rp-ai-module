@@ -90,6 +90,24 @@ class PGVectorService:
         """)
         return full_name
 
+    async def add_document(self, text: str, metadata: Dict[str, Any]):
+        """
+        Shim for legacy sync_all / ingest_blocks calls.
+        Maps 'documents' to a generic 'ai_knowledge' table.
+        """
+        doc_id = metadata.get("id") or f"doc_{os.urandom(4).hex()}"
+        # We assume legacy docs are system-wide (admin user or global)
+        # Use a placeholder user_id or extract from metadata if available
+        user_id = metadata.get("user_id", "system")
+        
+        await self.add_dynamic_data(
+            key="knowledge",
+            id=str(doc_id),
+            data=metadata,
+            text_for_embedding=text,
+            user_id=user_id
+        )
+
     async def add_dynamic_data(self, key: str, id: str, data: Dict[str, Any], text_for_embedding: str, user_id: str):
         """
         Ingest data into auto-created table with USER SECURITY.
