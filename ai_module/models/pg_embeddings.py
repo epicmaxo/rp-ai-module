@@ -29,95 +29,111 @@ class PGVectorService:
 
     async def initialize_db(self):
         """
-        Idempotent schema creation.
+        Minimal Init. Tables are now auto-created on fly.
         """
         conn = await self._get_conn()
         try:
             await conn.execute("CREATE EXTENSION IF NOT EXISTS vector;")
-            await conn.execute("""
-                CREATE TABLE IF NOT EXISTS ai_context (
-                    id SERIAL PRIMARY KEY,
-                    content TEXT NOT NULL,
-                    metadata JSONB DEFAULT '{}',
-                    embedding vector(1536),
-                    created_at TIMESTAMPTZ DEFAULT NOW()
-                );
-            """)
-            await conn.execute("""
-                CREATE INDEX IF NOT EXISTS ai_context_embedding_idx 
-                ON ai_context USING hnsw (embedding vector_cosine_ops);
-            """)
         finally:
             await conn.close()
 
-    async def _get_embedding(self, text: str) -> List[float]:
+    async def _ensure_table_exists(self, conn, table_name: str):
         """
-        Generate embedding using OpenAI (Real).
+        Dynamic Table Creator.
+        User Requirement: "If there is no table for the new one it creates it".
         """
-        # If no API key, return mock for safety if testing locally without key
-        if not self.client.api_key:
-             import numpy as np
-             return np.random.rand(1536).tolist()
+        # Sanitize table name to prevent injection/garbage
+        safe_name = "".join(c for c in table_name if c.isalnum() or c == "_")
+        full_name = f"ai_{safe_name}"
+        
+        # Check cache or DB (simple check via create if not exists)
+        # We need a standard structure for ALL frontend data
+        await conn.execute(f"""
+            CREATE TABLE IF NOT EXISTS {full_name} (
+                id TEXT PRIMARY KEY, 
+                content TEXT,           -- The search embedding text
+                metadata JSONB,         -- The raw payload
+                embedding vector(1536),
+                last_updated TIMESTAMPTZ DEFAULT NOW()
+            );
+        """)
+        # Dynamic Index
+        await conn.execute(f"""
+            CREATE INDEX IF NOT EXISTS idx_{safe_name}_vec 
+            ON {full_name} USING hnsw (embedding vector_cosine_ops);
+        """)
+        return full_name
 
-        resp = await self.client.embeddings.create(
-            input=text,
-            model="text-embedding-3-small"
-        )
-        return resp.data[0].embedding
-
-    async def add_document(self, text: str, metadata: Dict[str, Any] = None):
+    async def add_dynamic_data(self, key: str, id: str, data: Dict[str, Any], text_for_embedding: str):
         """
-        Generate embedding and save to Postgres.
+        Ingest any data type into its own auto-created table.
+        key: 'dashboard_scenarios' -> table: 'ai_dashboard_scenarios'
         """
-        embedding = await self._get_embedding(text)
-        metadata_json = json.dumps(metadata or {})
+        embedding = await self._get_embedding(text_for_embedding)
+        data_json = json.dumps(data)
         
         conn = await self._get_conn()
         try:
-            await conn.execute(
-                "INSERT INTO ai_context (content, metadata, embedding) VALUES ($1, $2, $3)",
-                text, metadata_json, embedding
-            )
+            table_name = await self._ensure_table_exists(conn, key)
+            
+            await conn.execute(f"""
+                INSERT INTO {table_name} (id, content, metadata, embedding)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT (id) DO UPDATE SET 
+                    content = $2,
+                    metadata = $3, 
+                    embedding = $4,
+                    last_updated = NOW();
+            """, id, text_for_embedding, data_json, embedding)
         finally:
             await conn.close()
 
     async def search(self, query: str, top_k: int = 5, filters: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         """
-        Semantic search via Cosine Distance (<=>) with optional metadata filtering.
+        Dynamic Federated Search.
+        Finds ALL 'ai_*' tables and searches them all.
         """
         embedding = await self._get_embedding(query)
-        
         conn = await self._get_conn()
         try:
-            # Dynamic query construction
-            sql = """
-                SELECT content, metadata, 1 - (embedding <=> $1) as score
-                FROM ai_context
-            """
-            args = [embedding]
+            # 1. Discover all AI tables
+            rows = await conn.fetch("""
+                SELECT table_name 
+                FROM information_schema.tables 
+                WHERE table_name LIKE 'ai_%' 
+                  AND table_schema = 'public'
+            """)
+            tables = [r['table_name'] for r in rows]
             
-            if filters:
-                # Add WHERE clause: metadata currently contains the subset passed in 'filters'
-                # Postgres JSONB containment operator: @>
-                sql += " WHERE metadata @> $2"
-                args.append(json.dumps(filters))
-                
-                # Limit arg index shifts
-                sql += " ORDER BY embedding <=> $1 LIMIT $3"
-                args.append(top_k)
-            else:
-                sql += " ORDER BY embedding <=> $1 LIMIT $2"
-                args.append(top_k)
+            if not tables:
+                return []
 
-            rows = await conn.fetch(sql, *args)
+            # 2. Construct Massive UNION Query
+            # This covers "everything sent" as requested
+            union_parts = []
+            for t in tables:
+                part = f"""
+                    SELECT '{t}' as source, id, content, metadata, 1 - (embedding <=> $1) as score
+                    FROM {t}
+                """
+                # Add basic filtering if sensible (filtering across dynamic schemas is tricky, 
+                # we'll rely on semantic match primarily unless 'filters' key exists in metadata)
+                union_parts.append(part)
             
-            results = []
-            for row in rows:
-                results.append({
-                    "text": row["content"],
-                    "metadata": json.loads(row["metadata"]),
-                    "score": row["score"]
+            full_sql = " UNION ALL ".join(union_parts)
+            full_sql += " ORDER BY score DESC LIMIT $2"
+            
+            # 3. Execute
+            results = await conn.fetch(full_sql, embedding, top_k)
+            
+            # 4. Format
+            out = []
+            for r in results:
+                out.append({
+                    "text": f"[{r['source'].upper().replace('AI_', '')}] {r['content']}",
+                    "metadata": json.loads(r['metadata']) if isinstance(r['metadata'], str) else r['metadata'],
+                    "score": r['score']
                 })
-            return results
+            return out
         finally:
             await conn.close()

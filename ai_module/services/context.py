@@ -73,26 +73,30 @@ class ContextManager:
                         }
                     )
 
-    async def ingest_graphs(self, graph_data: Dict[str, Any]):
-        """Process and index graph definitions directly."""
-        # Check if single graph or list of graphs
-        graphs = graph_data.get("graphs", []) if "graphs" in graph_data else [graph_data]
-        
-        for graph in graphs:
-            # Create a rich textual description of the graph for vector search
-            title = graph.get("title", "Untitled Graph")
-            g_type = graph.get("type", "chart")
-            meta = graph.get("metadata", {})
-            annotations = graph.get("annotations", [])
+    async def ingest_dynamic_payload(self, app_data: Dict[str, Any]):
+        """
+        Generic Loop: "The context engine must cover everything."
+        Iterates over every key in app_data and creates a table for it.
+        """
+        for key, value in app_data.items():
+            # If value is list, ingest items individually
+            items = value if isinstance(value, list) else [value]
             
-            # Synthesize text for embedding
-            text = f"Graph '{title}' ({g_type}). Metadata: {meta}. "
-            if annotations:
-                notes = [f"{a.get('label')} at x={a.get('x')}" for a in annotations]
-                text += f"Key Events: {'; '.join(notes)}."
-            
-            # Index it
-            await self.embeddings.add_document(text, metadata={"type": "graph", "id": graph.get("graph_id")})
+            for item in items:
+                # Heuristic ID generation
+                item_id = item.get("id") or item.get("name") or f"{key}-{os.urandom(4).hex()}"
+                
+                # Heuristic Text Summary (naive but effective for general JSON)
+                # "dashboard_scenarios: { name: 'Base Plan', npv: 500 }"
+                text_summary = f"[{key}] {json.dumps(item)}"
+                
+                # Dynamic Ingest
+                await self.embeddings.add_dynamic_data(
+                    key=key,        # e.g. "dashboard_scenarios" -> table "ai_dashboard_scenarios"
+                    id=str(item_id),
+                    data=item, 
+                    text_for_embedding=text_summary
+                )
 
 
     async def get_context(self, query: str, top_k: int = 5, filters: Dict[str, Any] = None) -> Dict[str, Any]:

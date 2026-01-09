@@ -35,14 +35,25 @@ class EmbeddingService:
             print(f"Error getting embedding: {e}")
             return np.zeros(1536).tolist()
 
-    async def add_document(self, text: str, metadata: Dict[str, Any]):
-        """Add a document to the in-memory store."""
+    async def add_document(self, text: str, metadata: Dict[str, Any] = None):
+        """Mock adding document with embedding."""
         vector = await self.get_embedding(text)
-        self.vector_store.append({
+        doc = {
             "text": text,
-            "vector": np.array(vector),
-            "metadata": metadata
-        })
+            "vector": vector,
+            "metadata": metadata or {}
+        }
+        self.vector_store.append(doc)
+
+    async def add_structured_data(self, table: str, id: str, data: Dict[str, Any], text_for_embedding: str):
+        """
+        Mock structured data addition.
+        Just saves as a flat document with extra metadata.
+        """
+        metadata = data.copy()
+        metadata["_table"] = table
+        metadata["_id"] = id
+        await self.add_document(text_for_embedding, metadata)
 
     async def search(self, query: str, top_k: int = 3, filters: Dict[str, Any] = None) -> List[Dict[str, Any]]:
         """Find most similar documents with optional filtering."""
