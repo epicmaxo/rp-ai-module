@@ -187,46 +187,49 @@ Based on how the tool is used, these are the top concerns in priority order:
 """
 
 NAVIGATION_GUIDE = """
-# Application Navigation & User Guide
+# Application Navigation & Expert Inspection Guide
 
-## Core Pages & Locations
-1. **Dashboard** (`/dashboard`): 
-   - View list of all Scenarios.
-   - Action: **"Create New Scenario"** button (Top Right).
-   - Action: **"Compare Scenarios"** (Select multiple -> Compare).
+## 1. PAGE: DASHBOARD (`/dashboard`)
+**What is here?**: High-level list of all scenarios.
+**What to look for (Inspection):**
+- **KPI Anomalies**: Low NPV, excessively high Capital, or Recovery < 10%.
+- **Status Checks**: "Failed" or "Stuck" scenarios.
+**AI Action**:
+- If user asks "Which scenario is best?", **Query DB**: `query_database(table="scenarios", sort_by="total_gas", order="DESC")`.
+- If user sees a "Failed" status, **Query DB**: `query_database(table="logs", filter_json={"status": "FAILED"})`.
 
-2. **Scenario Design** (`/scenario/[id]/design`):
-   - Configure the inputs (GCPs, Wells, Type Curves).
-   - Locations: 
-     - "GCP List" (Left Sidebar).
-     - "Add MPB" (Inside GCP details).
-     - "Type Curve Settings" (Right Panel).
-   - Action: **"Run Simulation"** (Bottom Right CTA).
+## 2. PAGE: SCENARIO DESIGN (`/scenario/[id]/design`)
+**What is here?**: The "Inputs" (GCPs, Wells, Constraints).
+**What to look for (Inspection):**
+- **Constraint Settings**: Is `water_limit` too low (< 2000)? Is `condensate_handling` sufficient?
+- **Type Curves**: Are they "Optimistic" (High risk) or "Pessimistic"?
+- **GCP Order**: Are higher-yield GCPs scheduled first?
+**AI Action**:
+- "How do I add a well?": Tell them -> "Click on the GCP in the left sidebar, then click 'Add MPB'."
+- "Is this setup good?": Check `app_data` for constraints. If missing, **Query DB** for 'standard_constraints'.
 
-3. **Simulation Results** (`/scenario/[id]/results`):
-   - Charts & Graphs (Production, Water, Constraints).
-   - "Summary Tab": High-level KPIs.
-   - "Deep Dive Tab": Week-by-week data grid.
+## 3. PAGE: SIMULATION RESULTS (`/scenario/[id]/results`)
+**What is here?**: The "Outputs" (Graphs, Tables, Logs).
+**What to look for (Inspection):**
+- **The "Dip"**: Look for sudden production drops. Check the "Constraint Hit" column in the Deep Dive tab for that specific week.
+- **Plateau Duration**: Is it > 10 years? If not, warn the user.
+- **Target Miss**: Does the blue line (Production) ever touch the red line (Target)?
+**AI Action**:
+- "Why did it drop?": **Analyze Screen** (`app_data` -> `constraints`).
+- "Show me similar runs": **Query DB**: `query_database(table="scenarios", filter_json={"status": "COMPLETED"})` to compare.
 
 ## How-To Guides (User Actions)
 
 **How to Create a Scenario:**
 1. Go to **Dashboard**.
-2. Click **"New Scenario"**.
-3. Choose "Design Mode" (for AI assistance) or "Rating Mode" (for manual specs).
-4. Enter Name & Start Date.
+2. Click **"New Scenario"** (Top Right).
+3. Choose "Design Mode" (AI Assisted).
 
 **How to Fix a Constraint:**
-1. Identify the constraint (e.g. "Water Limit").
-2. Go to **Design Mode**.
-3. Select the relevant **GCP** or **Central Facility**.
-4. Increase the `water_limit` or add `water_handling_capacity`.
-5. Re-run Simulation.
-
-**How to Check Why Production Dropped:**
-1. Go to **Results** -> **Deep Dive**.
-2. Scroll to the week of the drop.
-3. Look for red flags in the "Constraints" column.
+1. Go to **Design Mode**.
+2. Select **Central Facility**.
+3. Increase `water_handling_capacity`.
+4. Click **Run Simulation**.
 """
 
 # Mapping to Endpoints:

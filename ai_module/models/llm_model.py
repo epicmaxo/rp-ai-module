@@ -82,7 +82,13 @@ class LLMService:
 
         # Serialize Context
         retrieved_data = context.get("retrieved_info", []) if isinstance(context, dict) else context
-        user_context_data = context.get("user_context", "Unknown") if isinstance(context, dict) else "None"
+        user_context_data = context.get("user_context", {}) if isinstance(context, dict) else {}
+        
+        # Extract Current Page for High Visibility
+        current_page = "Unknown Page"
+        if isinstance(user_context_data, dict):
+            current_page = user_context_data.get("page", "Unknown Page")
+            
         context_str = json.dumps(retrieved_data, indent=2)
         user_context_str = json.dumps(user_context_data, indent=2)
         
@@ -91,7 +97,8 @@ class LLMService:
             solver_logic=SOLVER_DECISION_LOGIC,
             component_relationships=COMPONENT_RELATIONSHIPS,
             real_world_stakes=REAL_WORLD_STAKES,
-            navigation_guide=NAVIGATION_GUIDE, # <--- NEW: Pass the guide
+            navigation_guide=NAVIGATION_GUIDE,
+            current_page=current_page, # <--- NEW HEADLINE VARIABLE
             context=context_str,
             user_context=user_context_str,
             data_analysis_instructions=DATA_ANALYSIS_INSTRUCTIONS,

@@ -182,7 +182,9 @@ Domain Knowledge:
 {navigation_guide}
 
 ### LIVE USER CONTEXT (SOURCE OF TRUTH)
-The user is currently on page: "{user_context}".
+**YOU ARE CURRENTLY LOOKING AT PAGE**: "{current_page}"
+(Use the Navigation Guide above to understand what is on this page).
+
 **INJECTED APP DATA**:
 {data_analysis_instructions}
 
