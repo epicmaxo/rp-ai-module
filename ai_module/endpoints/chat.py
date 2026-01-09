@@ -55,54 +55,54 @@ async def chat_endpoint(request: ChatRequest):
 @router.post("/chat/contextual")
 async def contextual_chat_endpoint(request: ContextChatRequest, background_tasks: BackgroundTasks):
     """
-    Context-aware chat endpoint.
-    Uses user's current page/graph/scenario to provide relevant answers.
-    
-    Frontend should send user_id, session_id, and current context.
+    Context-aware chat endpoint (Compliant with Integration Contract).
+    Uses 'context_reference' (Brain A) to filter 'Brain B' (DB) results.
     """
     try:
         ctx_manager = ContextManager()
         
-        # Get user's current context if not provided in request
-        if not request.context:
-            user_context = await context_tracker.get_context(request.user_id, request.session_id)
-        else:
-            user_context = request.context.dict() if hasattr(request.context, 'dict') else request.context
-        
-        # Build search query with context filters
+        # 1. Resolve Context (Brain A)
+        user_context_map = {}
         search_filters = {}
-        if user_context:
-            if user_context.get('scenario_id'):
-                search_filters['scenario_id'] = user_context['scenario_id']
-            if user_context.get('graph_id'):
-                search_filters['graph_id'] = user_context['graph_id']
         
-        # Retrieve relevant context from vector store
+        if request.context_reference:
+            # New Contract Path
+            ref = request.context_reference
+            user_context_map = {
+                "page": ref.current_page,
+                "entities": ref.focused_entities
+            }
+            # Extract filters from focused entities
+            if ref.focused_entities:
+                if "scenario_id" in ref.focused_entities:
+                    search_filters["scenario_id"] = ref.focused_entities["scenario_id"]
+                if "graph_id" in ref.focused_entities:
+                    search_filters["graph_id"] = ref.focused_entities["graph_id"]
+                    
+        elif request.context:
+            # Backward Compatibility / Legacy
+            user_context_map = request.context if isinstance(request.context, dict) else request.context.dict()
+            if "scenario_id" in user_context_map and user_context_map["scenario_id"]:
+                 search_filters["scenario_id"] = user_context_map["scenario_id"]
+        
+        else:
+            # Fallback to Tracker
+            user_context_map = await context_tracker.get_context(request.user_id, request.session_id)
+
+        # 2. Retrieve & Search (Brain B)
+        # We search the DB using the filters derived from Brain A
         retrieved_context = await ctx_manager.get_context(
             request.question,
             filters=search_filters
         )
         
-        # Add user context metadata to the response
-        retrieved_context['user_context'] = user_context
-        
-        # FEATURE: AUTO-PERSIST FRONTEND DATA
-        # If the frontend sent 'app_data', save it to the Vector DB asynchronously.
-        if user_context and 'app_data' in user_context:
-            app_data = user_context['app_data']
-            # AUTO-INGEST EVERYTHING ("Cover everything sent")
-            # We dump the whole app_data into the dynamic ingestor.
-            background_tasks.add_task(ctx_manager.ingest_dynamic_payload, app_data)
-
+        # 3. Generate Answer
+        # We pass the "Brain A" context ref so the LLM knows what user is looking at.
+        retrieved_context['user_context'] = user_context_map
         response = await llm_service.generate_answer(request.question, retrieved_context)
         
-        # Include context metadata in response
-        response['context_used'] = {
-            'page': user_context.get('page') if user_context else None,
-            'scenario_id': user_context.get('scenario_id') if user_context else None,
-            'graph_id': user_context.get('graph_id') if user_context else None,
-            'persisted': bool(user_context.get('app_data'))
-        }
+        # 4. Response Metadata
+        response['sources_used'] = list(set(r['text'].split("]")[0].replace("[", "") for r in retrieved_context.get('retrieved_info', [])))
         
         return response
     except Exception as e:

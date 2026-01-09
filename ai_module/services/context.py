@@ -73,30 +73,42 @@ class ContextManager:
                         }
                     )
 
-    async def ingest_dynamic_payload(self, app_data: Dict[str, Any]):
+    async def ingest_dynamic_payload(self, app_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Generic Loop: "The context engine must cover everything."
-        Iterates over every key in app_data and creates a table for it.
+        Returns verification stats for the contract.
         """
+        tables = []
+        row_count = 0
+        
         for key, value in app_data.items():
+            if not value: continue
+            
             # If value is list, ingest items individually
             items = value if isinstance(value, list) else [value]
+            tables.append(f"ai_{key}")
             
             for item in items:
+                row_count += 1
                 # Heuristic ID generation
                 item_id = item.get("id") or item.get("name") or f"{key}-{os.urandom(4).hex()}"
                 
                 # Heuristic Text Summary (naive but effective for general JSON)
-                # "dashboard_scenarios: { name: 'Base Plan', npv: 500 }"
                 text_summary = f"[{key}] {json.dumps(item)}"
                 
                 # Dynamic Ingest
                 await self.embeddings.add_dynamic_data(
-                    key=key,        # e.g. "dashboard_scenarios" -> table "ai_dashboard_scenarios"
+                    key=key,
                     id=str(item_id),
                     data=item, 
                     text_for_embedding=text_summary
                 )
+        
+        return {
+            "tables_touched": tables,
+            "rows_processed": row_count,
+            "ingestion_id": f"ingest_{int(datetime.now().timestamp())}"
+        }
 
 
     async def get_context(self, query: str, top_k: int = 5, filters: Dict[str, Any] = None) -> Dict[str, Any]:

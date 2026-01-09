@@ -8,25 +8,31 @@ router = APIRouter()
 # In a real app, use dependency injection
 ctx_manager = ContextManager()
 
-from ..schemas.context import UserContext
+from ..schemas.context import UserContext, IngestPayload
 
 @router.post("/ingest/context")
-async def ingest_frontend_context(context: UserContext, background_tasks: BackgroundTasks):
+async def ingest_frontend_context(payload: IngestPayload):
     """
-    Dedicated Frontend Ingestion Endpoint.
-    Allows frontend to sync 'app_data' (State) without chatting.
-    Triggers Auto-Table Creation.
+    Dedicated Frontend Ingestion Endpoint (The 'God Mode' Feed).
+    Contract-compliant: Returns verification stats.
     """
     try:
-        if context.app_data:
-            # Re-use the dynamic ingestor we just built
-            background_tasks.add_task(ctx_manager.ingest_dynamic_payload, context.app_data)
-            keys_received = ", ".join(context.app_data.keys())
-            return {
-                "status": "success", 
-                "message": f"Yes, we received data for [{keys_received}]. It is being persisted to the Database now."
-            }
+        # 1. Extract Core Data
+        data_to_ingest = payload.entities
         
-        return {"status": "ignored", "message": "No app_data provided."}
+        if not data_to_ingest:
+             return {"status": "ignored", "message": "No entities found in payload."}
+
+        # 2. Process (Awaiting to get stats for verification)
+        # We process inline to return the accurate count as requested by contract.
+        stats = await ctx_manager.ingest_dynamic_payload(data_to_ingest)
+        
+        # 3. Contract Response
+        return {
+            "status": "success",
+            "message": "Ingestion complete",
+            "verification": stats
+        }
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
