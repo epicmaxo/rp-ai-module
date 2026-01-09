@@ -45,44 +45,43 @@ class LLMService:
         wait=wait_exponential(multiplier=1, min=2, max=10),
         retry=retry_if_exception_type(Exception)
     )
-    async def _call_openai(self, system_prompt: str, user_prompt: str) -> str:
-        """Helper to call OpenAI with retry logic."""
+    async def _call_openai(self, system_prompt: str, user_prompt: str, tools: List[Dict] = None) -> Any:
+        """
+        Helper to call OpenAI with retry logic. 
+        Returns full response object if tools present, or string content if not.
+        """
         if not self.client:
-            return "[MOCK] Real AI response requires OPENAI_API_KEY. (Robust System Active)"
+            return "[MOCK] Real AI response requires OPENAI_API_KEY."
         
-        # Check token limits (simple check, assuming 128k context)
-        total_tokens = self.count_tokens(system_prompt + user_prompt)
-        if total_tokens > 120000:
-             raise ValueError(f"Token limit exceeded: {total_tokens} tokens.")
-
         try:
-            response = await self.client.chat.completions.create(
-                model="gpt-4-turbo-preview",
-                messages=[
+            kwargs = {
+                "model": "gpt-4-turbo-preview",
+                "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
                 ],
-                temperature=0.2 # Lower temperature for analytical tasks
-            )
-            return response.choices[0].message.content
+                "temperature": 0.2
+            }
+            if tools:
+                kwargs["tools"] = tools
+                kwargs["tool_choice"] = "auto"
+
+            return await self.client.chat.completions.create(**kwargs)
         except Exception as e:
-            # Re-raise for tenacity to catch
             raise e
 
     async def generate_answer(self, question: str, context: Dict[str, Any]) -> Dict[str, str]:
         """
-        Answer utilizing domain knowledge with the appropriate persona.
+        Answer utilizing domain knowledge and DATABASE TOOLS.
         """
-        # Determine persona based on question content
+        # ... (Persona logic same as before) ...
         persona = PERSONA_ENGINEER
         if "risk" in question.lower() or "financial" in question.lower() or "business" in question.lower():
              persona = PERSONA_EXECUTIVE
 
-        # Extract parts for clearer prompting
+        # Serialize Context
         retrieved_data = context.get("retrieved_info", []) if isinstance(context, dict) else context
         user_context_data = context.get("user_context", "Unknown") if isinstance(context, dict) else "None"
-
-        # Serialize
         context_str = json.dumps(retrieved_data, indent=2)
         user_context_str = json.dumps(user_context_data, indent=2)
         
@@ -97,48 +96,88 @@ class LLMService:
             question=question
         )
         
-        system_prompt = "You are an expert AI assistant for the RPTool reservoir planning system."
-        
-        answer = await self._call_openai(system_prompt, user_prompt)
-        return {"answer": answer}
+        system_prompt = "You are an expert AI assistant. You have access to the database via tools."
 
-    async def summarize(self, solver_output: Dict[str, Any]) -> Dict[str, str]:
-        """Summarize solver results with alarm detection and domain knowledge."""
-        context_str = json.dumps(solver_output, indent=2)
-        
-        scenario = solver_output.get("scenario", "Unknown")
-        
-        user_prompt = COT_SOLVER_SUMMARY_TEMPLATE.format(
-            persona=PERSONA_ENGINEER,  # Engineer persona for technical analysis
-            scenario=scenario,
-            alarm_definitions=ALARM_DEFINITIONS,
-            outcome_indicators=OUTCOME_INDICATORS,
-            context=context_str
-        )
-        
-        system_prompt = "You are analyzing reservoir simulation results with focus on alarms and contract compliance."
-        
-        summary = await self._call_openai(system_prompt, user_prompt)
-        return {"summary": summary}
+        # Define Tool
+        db_tool = {
+            "type": "function",
+            "function": {
+                "name": "query_database",
+                "description": "Query the AI Context Database with sorting and filtering. Use this to find specific scenarios, graphs, or logs.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "table_name": {"type": "string", "description": "Table to query (e.g. 'scenarios', 'graphs', 'dashboard_scenarios'). System automatically adds 'ai_' prefix."},
+                        "filter_json": {"type": "string", "description": "JSON string for filtering metadata (e.g. '{\"npv\": 500}')."},
+                        "sort_by": {"type": "string", "description": "Field name to sort by (e.g. 'npv', 'date')."},
+                        "order": {"type": "string", "enum": ["ASC", "DESC"], "default": "DESC"},
+                        "limit": {"type": "integer", "default": 5}
+                    },
+                    "required": ["table_name"]
+                }
+            }
+        }
 
-    async def explain_graph(self, graph_data: Dict[str, Any]) -> Dict[str, str]:
-        """Explain graph trends using domain knowledge of production patterns."""
-        title = graph_data.get("title", "Untitled")
-        graph_type = graph_data.get("type", "chart")
-        data_sample = json.dumps(graph_data.get("data", [])[:10], indent=2)  # First 10 points
-        annotations = json.dumps(graph_data.get("annotations", []), indent=2)
+        # 1. First Call
+        response = await self._call_openai(system_prompt, user_prompt, tools=[db_tool])
         
-        user_prompt = COT_GRAPH_EXPLANATION_TEMPLATE.format(
-            persona=PERSONA_ENGINEER,
-            title=title,
-            graph_type=graph_type,
-            component_relationships=COMPONENT_RELATIONSHIPS,
-            outcome_indicators=OUTCOME_INDICATORS,
-            data_sample=data_sample,
-            annotations=annotations
-        )
+        msg = response.choices[0].message
         
-        system_prompt = "You are explaining production graphs with understanding of GCP relationships and plateau quality."
-        
-        explanation = await self._call_openai(system_prompt, user_prompt)
-        return {"explanation": explanation}
+        # 2. Check for Tool Call
+        if msg.tool_calls:
+            # We need to execute the tool
+            from ..services.context import ContextManager
+            ctx = ContextManager()
+            
+            tool_outputs = []
+            for tool_call in msg.tool_calls:
+                if tool_call.function.name == "query_database":
+                    args = json.loads(tool_call.function.arguments)
+                    
+                    # Execute
+                    # Parse filter_json back to dict if string
+                    f_json = args.get("filter_json")
+                    if isinstance(f_json, str):
+                        try:
+                            f_json = json.loads(f_json)
+                        except:
+                            f_json = None
+                            
+                    results = await ctx.embeddings.structured_query(
+                        table_name=args["table_name"],
+                        filter_json=f_json,
+                        sort_by=args.get("sort_by"),
+                        order=args.get("order", "DESC"),
+                        limit=args.get("limit", 5)
+                    )
+                    
+                    tool_outputs.append({
+                        "tool_call_id": tool_call.id,
+                        "role": "tool",
+                        "name": "query_database",
+                        "content": json.dumps(results)
+                    })
+            
+            # 3. Second Call (Feed back results)
+            # Re-construct messages list
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+                msg, # The assistant's tool request
+                *tool_outputs # The results
+            ]
+            
+            # Force final answer (no tools this time, or allow recursion? standard is 1 hop usually enough)
+            final_resp = await self.client.chat.completions.create(
+                model="gpt-4-turbo-preview",
+                messages=messages,
+                temperature=0.2
+            )
+            return {"answer": final_resp.choices[0].message.content}
+
+        # If no tool called, return content
+        content = msg.content
+        if not content:
+            content = "I'm sorry, I couldn't process that request."
+            
+        return {"answer": content}
