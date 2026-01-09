@@ -53,7 +53,7 @@ async def chat_endpoint(request: ChatRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/chat/contextual")
-async def contextual_chat_endpoint(request: ContextChatRequest):
+async def contextual_chat_endpoint(request: ContextChatRequest, background_tasks: BackgroundTasks):
     """
     Context-aware chat endpoint.
     Uses user's current page/graph/scenario to provide relevant answers.
@@ -86,13 +86,44 @@ async def contextual_chat_endpoint(request: ContextChatRequest):
         # Add user context metadata to the response
         retrieved_context['user_context'] = user_context
         
+        # FEATURE: AUTO-PERSIST FRONTEND DATA
+        # If the frontend sent 'app_data', save it to the Vector DB asynchronously.
+        if user_context and 'app_data' in user_context:
+            app_data = user_context['app_data']  # Type: Dict
+            
+            # 1. Ingest Scenarios (if list provided)
+            if 'dashboard_scenarios' in app_data:
+                # Wrap in dict for generic ingest if needed, or iterate
+                # For now, simplistic ingestion of raw text summaries
+                 background_tasks.add_task(ctx_manager.ingest_metadata, {"dashboard_scenarios": app_data['dashboard_scenarios']})
+
+            # 2. Ingest Detailed Scenario Output
+            if 'current_scenario_output' in app_data:
+                # This matches the 'solver' schema roughly
+                solver_data = {
+                    "scenario": user_context.get("scenario_id", "Unknown"),
+                    "weeks": [], # Populate if we want full structure, or just index raw
+                    "raw_output": app_data['current_scenario_output']
+                }
+                # specialized ingest or generic? Let's use generic text for now to be safe
+                background_tasks.add_task(ctx_manager.embeddings.add_document, 
+                    f"Solver Output for {user_context.get('scenario_id')}: {json.dumps(app_data['current_scenario_output'])[:1000]}...",
+                    {"type": "solver_frontend", "id": user_context.get('scenario_id')}
+                )
+
+            # 3. Ingest Active Graph
+            if 'visible_graph' in app_data:
+                graph_wrapper = {"graphs": [app_data['visible_graph']]}
+                background_tasks.add_task(ctx_manager.ingest_graphs, graph_wrapper)
+
         response = await llm_service.generate_answer(request.question, retrieved_context)
         
         # Include context metadata in response
         response['context_used'] = {
             'page': user_context.get('page') if user_context else None,
             'scenario_id': user_context.get('scenario_id') if user_context else None,
-            'graph_id': user_context.get('graph_id') if user_context else None
+            'graph_id': user_context.get('graph_id') if user_context else None,
+            'persisted': bool(user_context.get('app_data'))
         }
         
         return response
