@@ -21,7 +21,11 @@ async def ingest_frontend_context(context: UserContext, background_tasks: Backgr
         if context.app_data:
             # Re-use the dynamic ingestor we just built
             background_tasks.add_task(ctx_manager.ingest_dynamic_payload, context.app_data)
-            return {"status": "accepted", "message": f"Ingesting {len(context.app_data)} keys from frontend state."}
+            keys_received = ", ".join(context.app_data.keys())
+            return {
+                "status": "success", 
+                "message": f"Yes, we received data for [{keys_received}]. It is being persisted to the Database now."
+            }
         
         return {"status": "ignored", "message": "No app_data provided."}
     except Exception as e:
