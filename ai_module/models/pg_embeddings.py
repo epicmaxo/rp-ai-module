@@ -27,6 +27,25 @@ class PGVectorService:
         await register_vector(conn)
         return conn
 
+    async def _get_embedding(self, text: str) -> List[float]:
+        """
+        Generate embedding for text using OpenAI.
+        """
+        if not text:
+             return [0.0] * 1536 
+             
+        try:
+            # Use the async client we set up
+            response = await self.client.embeddings.create(
+                input=text,
+                model="text-embedding-3-small" # Efficient model
+            )
+            return response.data[0].embedding
+        except Exception as e:
+            print(f"Error generating embedding: {e}")
+            # Fallback mock for resilience (or raise error)
+            return [0.0] * 1536
+
     async def initialize_db(self):
         """
         Minimal Init. Tables are now auto-created on fly.
