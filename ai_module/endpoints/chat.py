@@ -88,6 +88,8 @@ async def contextual_chat_endpoint(request: ContextChatRequest, background_tasks
         
         # FEATURE: AUTO-PERSIST FRONTEND DATA
         # If the frontend sent 'app_data', save it to the Vector DB asynchronously.
+        if user_context and 'app_data' in user_context:
+            app_data = user_context['app_data']
             # AUTO-INGEST EVERYTHING ("Cover everything sent")
             # We dump the whole app_data into the dynamic ingestor.
             background_tasks.add_task(ctx_manager.ingest_dynamic_payload, app_data)
