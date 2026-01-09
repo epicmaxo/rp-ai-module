@@ -90,9 +90,10 @@ async def contextual_chat_endpoint(request: ContextChatRequest, background_tasks
             user_context_map = await context_tracker.get_context(request.user_id, request.session_id)
 
         # 2. Retrieve & Search (Brain B)
-        # We search the DB using the filters derived from Brain A
+        # We search the DB using the filters derived from Brain A + SECURITY (User ID)
         retrieved_context = await ctx_manager.get_context(
             request.question,
+            user_id=request.user_id, # <--- SECURITY ENFORCEMENT
             filters=search_filters
         )
         

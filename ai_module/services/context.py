@@ -73,7 +73,7 @@ class ContextManager:
                         }
                     )
 
-    async def ingest_dynamic_payload(self, app_data: Dict[str, Any]) -> Dict[str, Any]:
+    async def ingest_dynamic_payload(self, app_data: Dict[str, Any], user_id: str) -> Dict[str, Any]:
         """
         Generic Loop: "The context engine must cover everything."
         Returns verification stats for the contract.
@@ -101,7 +101,8 @@ class ContextManager:
                     key=key,
                     id=str(item_id),
                     data=item, 
-                    text_for_embedding=text_summary
+                    text_for_embedding=text_summary,
+                    user_id=user_id
                 )
         
         return {
@@ -111,12 +112,12 @@ class ContextManager:
         }
 
 
-    async def get_context(self, query: str, top_k: int = 5, filters: Dict[str, Any] = None) -> Dict[str, Any]:
+    async def get_context(self, query: str, user_id: str = None, top_k: int = 5, filters: Dict[str, Any] = None) -> Dict[str, Any]:
         """
-        Retrieve relevant context for a query with optional filtering.
+        Retrieve relevant context for a query with optional filtering AND SECURITY.
         """
-        # Active Retrieval
-        results = await self.embeddings.search(query, top_k=top_k, filters=filters)
+        # Active Retrieval (filtered by user_id)
+        results = await self.embeddings.search(query, top_k=top_k, filters=filters, user_id=user_id)
         
         # Format for LLM
         context_snippets = [r["text"] for r in results]

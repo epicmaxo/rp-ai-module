@@ -25,7 +25,8 @@ async def ingest_frontend_context(payload: IngestPayload):
 
         # 2. Process (Awaiting to get stats for verification)
         # We process inline to return the accurate count as requested by contract.
-        stats = await ctx_manager.ingest_dynamic_payload(data_to_ingest)
+        # PASS user_id for Row-Level Security
+        stats = await ctx_manager.ingest_dynamic_payload(data_to_ingest, payload.user_id)
         
         # 3. Contract Response
         return {
