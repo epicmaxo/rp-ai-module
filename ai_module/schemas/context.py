@@ -33,3 +33,19 @@ class IngestPayload(BaseModel):
     user_id: str
     entities: Dict[str, Any] # The core data: { "scenarios": [...], "users": [...] }
     extra_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="metadata")
+
+class UserContext(BaseModel):
+    """
+    Legacy Context Schema.
+    Kept for 'context_tracker.py' compatibility.
+    """
+    user_id: str
+    session_id: str
+    page: str 
+    scenario_id: Optional[str] = None
+    graph_id: Optional[str] = None
+    section: Optional[str] = None 
+    filters: Optional[Dict[str, Any]] = None 
+    visible_data: Optional[Dict[str, Any]] = None
+    app_data: Optional[Dict[str, Any]] = None 
+    timestamp: Optional[datetime] = None
