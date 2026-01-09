@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Dict, Any, List
 from datetime import datetime
 
@@ -21,19 +21,23 @@ class ChatRequest(BaseModel):
     context_reference: Optional[ContextReference] = None
     # Support legacy 'context' field for backward compatibility if needed, or remove.
     context: Optional[Dict[str, Any]] = None 
+    
+    model_config = ConfigDict(extra='allow')
 
 # --- Contract: Ingestion Endpoint ---
 
 class IngestPayload(BaseModel):
     """
     Contract-Compliant Ingestion Payload ("God Mode" Feed).
+    Flexible: Accepts unknown fields (relationships, etc.) via extra='allow'.
     """
     type: str # "FULL_CONTEXT_SNAPSHOT" or "CONTEXT_DELTA"
     version: int
     user_id: str
     entities: Dict[str, Any] # The core data: { "scenarios": [...], "users": [...] }
-    relationships: Optional[Dict[str, Any]] = None # Allow relationships from frontend
     extra_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="metadata")
+
+    model_config = ConfigDict(extra='allow')
 
 class UserContext(BaseModel):
     """
