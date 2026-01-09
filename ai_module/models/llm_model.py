@@ -98,7 +98,8 @@ class LLMService:
             component_relationships=COMPONENT_RELATIONSHIPS,
             real_world_stakes=REAL_WORLD_STAKES,
             navigation_guide=NAVIGATION_GUIDE,
-            current_page=current_page, # <--- NEW HEADLINE VARIABLE
+            current_page=current_page,
+            user_id=user_id if user_id else "Unknown User", # <--- NEW: Identify User
             context=context_str,
             user_context=user_context_str,
             data_analysis_instructions=DATA_ANALYSIS_INSTRUCTIONS,
