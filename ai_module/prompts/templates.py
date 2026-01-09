@@ -153,6 +153,7 @@ If `app_data` contains `dashboard_scenarios` (List):
 1. **Locate Data**: Find the specific array in `app_data`.
 2. **Calculate**: EXECUTE the Math Recipe above. Show your work.
 3. **Conclude**: State the answer clearly.
+"""
 
 
 # CHAT Endpoint Template (General Q&A with Full Domain Knowledge)
