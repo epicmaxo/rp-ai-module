@@ -12,7 +12,9 @@ from ..prompts.templates import (
     COT_SOLVER_SUMMARY_TEMPLATE,
     COT_GRAPH_EXPLANATION_TEMPLATE,
     QA_DOMAIN_TEMPLATE,
-    DATA_ANALYSIS_INSTRUCTIONS
+    QA_DOMAIN_TEMPLATE,
+    DATA_ANALYSIS_INSTRUCTIONS,
+    GRAPH_ANALYSIS_SYSTEM_PROMPT
 )
 from ..prompts.domain_knowledge import (
     SOLVER_DECISION_LOGIC,
@@ -227,18 +229,8 @@ class LLMService:
         if not self.client:
             return {"error": "Mock Mode - No API Key"}
 
-        # 1. Construct Specialized Prompt
-        system_prompt = (
-            "You are an expert Petroleum Engineering Data Analyst. "
-            "Your job is to analyze chart data and output a STRUCTURAL JSON response. "
-            "Do NOT output markdown text. Output ONLY valid JSON matching this structure:\n"
-            "{\n"
-            "  \"summary\": \"markdown text\",\n"
-            "  \"key_insights\": [\"bullet 1\", \"bullet 2\"],\n"
-            "  \"trend_direction\": \"increasing|decreasing|stable|volatile\"\n"
-            "}\n"
-            "Analyze: trends, capacity violations, and anomalies."
-        )
+        # 1. Use Specialized Prompt
+        system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
 
         user_prompt = f"Analyze this dataset:\n{json.dumps(request_data, indent=2)}"
 
