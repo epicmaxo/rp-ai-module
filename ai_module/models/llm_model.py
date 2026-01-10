@@ -56,7 +56,7 @@ class LLMService:
         
         try:
             kwargs = {
-                "model": "gpt-4-turbo-preview",
+                "model": "gpt-4o",
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -185,7 +185,7 @@ class LLMService:
             
             # Force final answer (no tools this time, or allow recursion? standard is 1 hop usually enough)
             final_resp = await self.client.chat.completions.create(
-                model="gpt-4-turbo-preview",
+                model="gpt-4o",
                 messages=messages,
                 temperature=0.2
             )
