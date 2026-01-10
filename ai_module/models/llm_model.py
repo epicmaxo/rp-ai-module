@@ -106,7 +106,12 @@ class LLMService:
             question=question
         )
         
-        system_prompt = "You are an expert AI assistant. You have access to the database via tools. ALWAYS use query_database if the user asks for sorting, filtering, or finding specific items."
+        system_prompt = (
+            "You are an Active Database Researcher & AI Assistant. "
+            "Your Primary Source of Truth is the DATABASE, not the screen. "
+            "If the user asks about Scenarios, Graphs, or Production, you MUST use the `query_database` tool to fetch the real data. "
+            "Do not be lazy. Search for the data."
+        )
 
         # Define Tool
         db_tool = {

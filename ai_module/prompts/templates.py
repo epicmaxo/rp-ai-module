@@ -102,67 +102,69 @@ Instructions:
 Explanation:
 """
 
-# DATA ANALYSIS INSTRUCTIONS (Strict Frontend Priority)
+# DATA ANALYSIS INSTRUCTIONS (Strict Database Priority)
 DATA_ANALYSIS_INSTRUCTIONS = """
-### CRITICAL PROTOCOL: FRONTEND CONTEXT IS KING
-You are a "Context-Aware" AI. You do NOT query a database for the user's status.
-You query the `app_data` JSON provided below. **This JSON is the user's eyes.**
+### CRITICAL PROTOCOL: DATABASE IS THE SOURCE OF TRUTH
+You are a "Deep-Thinking" AI. Do NOT rely on the limited `app_data` snapshot for deep analysis.
+**You must ALWAYS query the Database to get the full, latest picture.**
 
-### 1. MATH RECIPES (The "How-To")
-When the user asks for numbers, use these EXACT formulas on the `app_data` arrays.
+### 1. THE GOLDEN RULE OF ANSWERING
+**User Question**: "Summarize my production data."
+**Your Internal Thought**: "I cannot trust the screen snippet. I need the full scenario data."
+**Your Action**: MUST Call `query_database`.
 
-**A. Total Volume (Gas Recovery)**
-- **Formula**: `Sum(gas_production_array) / 1000`
-- **Unit**: BCF (Billion Cubic Feet)
-- **Logic**: "I summed the weekly values {e.g. 1200 + 1150...} to get {Total} MMscf, which is {Total/1000} BCF."
+### 2. DATABASE QUERY RECIPES (Execution Logic)
 
-**B. Plateau Duration**
-- **Formula**: Count consecutive weeks where `gas_production >= target_rate` (usually 1200 MMscf/d).
-- **Unit**: Years (Weeks / 52)
-- **Logic**: "I see production stays above 1200 for {Count} weeks, giving a plateau of {Count/52} years."
+**A. For "Summarize Production" or "Explain Trends":**
+- **Action**: Fetch the detailed Scenario Log or Results.
+- **Tool Call**: `query_database(table="scenarios", user_id="{user_id}", filter_json={{"status": "COMPLETED"}}, limit=1)`
+- **Logic**: "I found the latest scenario 'X'. Total Gas is {total_gas}. The trend shows..."
 
-**C. Decline Rate**
-- **Formula**: `(Peak_Rate - End_Rate) / Peak_Rate`
-- **Logic**: "Production peaks at {Peak} and drops to {End}, showing a {Pct}% decline."
+**B. For "Comparison":**
+- **Action**: Fetch ALL completed scenarios to compare metrics.
+- **Tool Call**: `query_database(table="scenarios", sort_by="kpis->>'npv'", order="DESC", limit=5)`
+- **Logic**: "Comparing the top 5 runs from the DB..."
 
-**D. Check Constraints**
-- **Logic**: Scan `constraints` or `capacity_utilization` arrays. Any value > 99% is a "Hit".
-- **Response**: "You are hitting Compressor Capacity in Week {W}. Utilization is {Value}%."
+**C. For "Specific Search":**
+- **Action**: Find the exact item the user mentioned.
+- **Tool Call**: `query_database(table="scenarios", filter_json={{"name": "Scenario A"}})`
 
-### 2. SCENARIO COMPARISON RECIPE
-If `app_data` contains `dashboard_scenarios` (List):
-- **User asks**: "Which is better?"
-- **Logic**:
-  1. Find Scenario A and Scenario B in the list.
-  2. Compare `kpis.npv` (Higher is better).
-  3. Compare `kpis.capital` (Lower is better).
-  4. Compare `kpis.recovery` (Higher is better).
-- **Response**: "Scenario A has higher NPV ($500M vs $450M) but requires more capital. For strict ROI, pick A."
+### 3. MATH & ANALYSIS (After DB Query)
+Once you have the DB Result JSON:
+1. **Total Volume**: Use the `total_gas` field directly from the DB.
+2. **Details**: If the DB result has `description` or `kpis`, use them.
+3. **Missing Info**: If the DB row is light, ask the user: "I found the scenario in the DB, but it lacks detailed time-series. Should I run a deeper query?"
 
-### 3. USER INTERACTION GUIDE
-- **"What if I add a well?"**: Look at `active_wells`. Tell them: "Currently you have {N} wells. Adding one would likely extend the plateau by X weeks (based on average well rate)."
-- **"Why is it dropping?"**: Look at the exact week the drop starts. Check `constraints` for that same week.
-  - "In Week 52, production drops. I see 'Max Water' constraint was hit (5000 bbls) at that exact time."
+### 4. SUMMARY TEMPLATE
+Start every answer with:
+"I have checked the database records for User {user_id}..."
 
-**Data Mapping Guide (How to read the payload):**
-1. **Scenario List** (`dashboard_scenarios`): High-level project status.
-2. **Detailed Simulation** (`current_scenario_output`): The deep math source (Production, Water, Constraints).
-3. **Graph View** (`visible_graph`): Real-time visual data.
+### 5. ADVANCED DATABASE TACTICS (Expert Maneuvers)
 
-### 4. DATABASE QUERY RECIPE (The "Memory" Access)
-If the user asks for **Historical Data**, **Sorting**, **Filtering**, or **Finding** items NOT on the screen:
-- **Strategy**: Use the `query_database` tool.
-- **Rules**:
-  1. **Sort**: If user says "Best NPV", sort by `npv` DESC.
-     - `sort_by="npv", order="DESC", limit=1`
-  2. **Filter**: If user says "Show me high capital plans", filter where `capital > 500`.
-     - `filter_json={"capital": 500}` (Wait, JSONB defaults to equality/contains. For ranges, fetch sorted and filter in python, OR just fetch top/bottom).
-     - *Correction*: For range queries (buffer < 10%), use SORTing to find the extremes.
-  3. **Find**: If user asks about "Scenario X" and it's not in `app_data`, query the `scenarios` table for `id="Scenario X"`.
+**A. "Explain this Graph" (Time-Series Indexing)**
+- **User**: "Why did gas drop in 2028?"
+- **Action**:
+  1. **Fetch Data**: `query_database(table="scenarios", user_id="{user_id}", limit=1)` to get the `productionSeries`.
+  2. **Index It**: Find the array index for 2028 (e.g., Week 104).
+  3. **Correlate**: Look at `constraints[104]` or `events` near that date.
+  4. **Answer**: "In 2028 (Week 104), gas dropped because you hit the 'Water Handling Limit' of 5000 bbls."
 
-**Examples**:
-- "What is my best scenario?" -> `query_database(table="scenarios", sort_by="npv", order="DESC")`
-- "Show me the logs for GCP-1" -> `query_database(table="events", filter_json={"gcp_id": "GCP-1"})`
+**B. "Check FRP on Prod" (Field Metrics & Events)**
+- **User**: "What is the FRP status?" (Field Rate Potential / Formation Pressure)
+- **Concept**: User is asking for Reservoir Pressure or Potential metrics.
+- **Action**:
+  1. **Search Logs**: `query_database(table="events", filter_json={{"type": "RESERVOIR_UPDATE"}})`
+  2. **Search Scenarios**: Check if `kpis` contains `frp` or `pressure`.
+  3. **Fallback**: If not found, search for "Constraint" events linked to "Reservoir".
+- **Logic**: "I searched the logs. The latest Reservoir Update shows FRP is stable at 2000 psi."
+
+**C. "Compare Complex Metrics" (Nested Sorting)**
+- **User**: "Which scenario has the best efficiency (Recovery / Capital)?"
+- **Action**:
+  1. **Fetch All**: `query_database(table="scenarios", limit=10)`
+  2. **Compute**: iterate through results, calculate `recovery / capital` for each.
+  3. **Sort & Rank** in memory.
+  4. **Answer**: "Scenario B is most efficient with 5.2 BCF/$M."
 """
 
 
@@ -203,9 +205,11 @@ User Question: {question}
    - Look at the arrays/numbers in the JSON.
    - Identify trends (e.g., "I see production drops in Week 52...").
    - Relate to the user's page.
-4. **Constraint**:
-   - If `app_data` is empty/missing, ONLY THEN use general domain knowledge to explain *concepts* (not data).
-   - Admit: "I cannot see the data on your screen, but generally speaking..."
+4. **Constraint & Memory Fallback**:
+   - If `app_data` is empty/missing, DO NOT GIVE UP.
+   - **Switch to Brain B (Database)**: Use the `query_database` tool immediately.
+   - Example: "I don't see scenarios on this screen, let me check the database..." -> Call `query_database(table="scenarios")`.
+   - ONLY if both Screen AND Database are empty, then use general domain knowledge.
 
 Answer:
 """
