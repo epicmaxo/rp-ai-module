@@ -24,7 +24,7 @@ app.add_middleware(
 # Router Inclusion
 app.include_router(chat.router)
 # app.include_router(summary.router) # Disabled per user request
-# app.include_router(graph.router)   # Disabled per user request
+app.include_router(graph.router)   # Enabled for Stateless Graph Analysis
 app.include_router(ingest.router)
 # app.include_router(context.router) # Disabled per user request
 

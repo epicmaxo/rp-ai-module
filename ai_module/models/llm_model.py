@@ -217,3 +217,47 @@ class LLMService:
             content = "I'm sorry, I couldn't process that request."
             
         return {"answer": content}
+
+    async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Stateless Graph Analysis using GPT-4o.
+        Input: Raw JSON data + Metadata
+        Output: Structured Analysis JSON
+        """
+        if not self.client:
+            return {"error": "Mock Mode - No API Key"}
+
+        # 1. Construct Specialized Prompt
+        system_prompt = (
+            "You are an expert Petroleum Engineering Data Analyst. "
+            "Your job is to analyze chart data and output a STRUCTURAL JSON response. "
+            "Do NOT output markdown text. Output ONLY valid JSON matching this structure:\n"
+            "{\n"
+            "  \"summary\": \"markdown text\",\n"
+            "  \"key_insights\": [\"bullet 1\", \"bullet 2\"],\n"
+            "  \"trend_direction\": \"increasing|decreasing|stable|volatile\"\n"
+            "}\n"
+            "Analyze: trends, capacity violations, and anomalies."
+        )
+
+        user_prompt = f"Analyze this dataset:\n{json.dumps(request_data, indent=2)}"
+
+        try:
+            # 2. Call LLM with JSON Mode
+            response = await self.client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt}
+                ],
+                temperature=0.2,
+                response_format={"type": "json_object"}
+            )
+            
+            # 3. Parse and Return
+            content = response.choices[0].message.content
+            return json.loads(content)
+            
+        except Exception as e:
+            print(f"GRAPH ANALYSIS ERROR: {str(e)}")
+            raise e

@@ -1,21 +1,46 @@
-from fastapi import APIRouter, HTTPException
-from ..schemas.graph import GraphData
+from fastapi import APIRouter, HTTPException, Header, Depends
+from ..schemas.analysis import GraphAnalysisRequest, GraphAnalysisResponse
 from ..models.llm_model import LLMService
+import os
 
 router = APIRouter()
 llm_service = LLMService()
 
-@router.post("/graph")
-async def graph_endpoint(request: GraphData):
+# Secure API Key Check
+async def verify_api_key(x_api_key: str = Header(...)):
+    # Hardcoded or Env Var - matching the one in ingest.py
+    valid_key = os.getenv("API_KEY", "56116b10d4ccc9780e2b4c4db396e41af3673e1cc2eea1d89d15c3f1f2cf119f")
+    if x_api_key != valid_key:
+        raise HTTPException(status_code=403, detail="Invalid API Key")
+    return x_api_key
+
+@router.post("/analyze/graph", response_model=GraphAnalysisResponse)
+async def analyze_graph_endpoint(
+    request: GraphAnalysisRequest,
+    api_key: str = Depends(verify_api_key)
+):
     """
-    Explain trends and patterns in graph data.
-    Uses strict Pydantic validation via GraphData schema.
+    Stateless Graph Analysis Endpoint.
+    Does NOT use Vector DB. Purely based on payload data.
     """
     try:
-        data_points = [p.model_dump() for p in request.data]
-        metadata = request.model_dump(include={"title", "type", "x_axis", "y_axis", "annotations", "metadata"})
+        # 1. Prepare Data for AI
+        # We dump the whole request to JSON for the AI to read
+        ai_input = request.dict()
         
-        response = await llm_service.explain_graph(request.graph_id, data_points, metadata)
-        return response
+        # 2. Call LLM Service (New Method)
+        analysis_json = await llm_service.analyze_graph(ai_input)
+        
+        # 3. Construct Response
+        return GraphAnalysisResponse(
+            status="success",
+            analysis=analysis_json,
+            metadata={
+                "processed_records": len(request.data),
+                "model_used": "gpt-4o"
+            }
+        )
+
     except Exception as e:
+        print(f"GRAPH API ERROR: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
