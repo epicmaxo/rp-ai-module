@@ -227,8 +227,7 @@ User Question: {question}
 4. **VERBOSITY**: Be detailed. The user wants to learn.
 
 Answer:
-
-# GRAPH ANALYSIS API PROMPT (Stateless)
+"""
 
 # GRAPH ANALYSIS API PROMPT (Stateless)
 GRAPH_ANALYSIS_SYSTEM_PROMPT = '''
