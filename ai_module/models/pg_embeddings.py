@@ -23,9 +23,19 @@ class PGVectorService:
         self.client = AsyncOpenAI(api_key=api_key)
 
     async def _get_conn(self):
-        conn = await asyncpg.connect(self.db_url)
-        await register_vector(conn)
-        return conn
+        # Transaction Pooler Compatibility (PgBouncer/Supabase/Render)
+        # statement_cache_size=0 is REQUIRED to prevent "prepared statement does not exist" errors
+        try:
+            conn = await asyncpg.connect(
+                self.db_url, 
+                statement_cache_size=0,
+                ssl='require' if 'render' in self.db_url else None
+            )
+            await register_vector(conn)
+            return conn
+        except Exception as e:
+            print(f"[DB CONNECT ERROR] {e}")
+            raise e
 
     async def _get_embedding(self, text: str) -> List[float]:
         """
