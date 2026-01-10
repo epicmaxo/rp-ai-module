@@ -69,6 +69,7 @@ class LLMService:
 
             return await self.client.chat.completions.create(**kwargs)
         except Exception as e:
+            print(f"CRITICAL LLM ERROR: {str(e)}") # <--- Debug Log
             raise e
 
     async def generate_answer(self, question: str, context: Dict[str, Any], user_id: str = None) -> Dict[str, str]:
@@ -141,42 +142,59 @@ class LLMService:
         msg = response.choices[0].message
         
         # 2. Check for Tool Call
+            # 2. Check for Tool Call
         if msg.tool_calls:
             # We need to execute the tool
-            from ..services.context import ContextManager
-            ctx = ContextManager()
-            
-            tool_outputs = []
-            for tool_call in msg.tool_calls:
-                if tool_call.function.name == "query_database":
-                    args = json.loads(tool_call.function.arguments)
-                    
-                    # Execute
-                    # Parse filter_json back to dict if string
-                    f_json = args.get("filter_json")
-                    if isinstance(f_json, str):
+            try:
+                from ..services.context import ContextManager
+                ctx = ContextManager()
+                
+                tool_outputs = []
+                for tool_call in msg.tool_calls:
+                    if tool_call.function.name == "query_database":
+                        args = json.loads(tool_call.function.arguments)
+                        
                         try:
-                            f_json = json.loads(f_json)
-                        except:
-                            f_json = None
-                            
-                    results = await ctx.embeddings.structured_query(
-                        table_name=args["table_name"],
-                        filter_json=f_json,
-                        sort_by=args.get("sort_by"),
-                        order=args.get("order", "DESC"),
-                        limit=args.get("limit", 5),
-                        user_id=user_id # <--- PASS SECURITY CONTEXT
-                    )
-                    
-                    tool_outputs.append({
-                        "tool_call_id": tool_call.id,
-                        "role": "tool",
-                        "name": "query_database",
-                        "content": json.dumps(results)
-                    })
+                            # Execute
+                            # Parse filter_json back to dict if string
+                            f_json = args.get("filter_json")
+                            if isinstance(f_json, str):
+                                try:
+                                    f_json = json.loads(f_json)
+                                except:
+                                    f_json = None
+                                    
+                            results = await ctx.embeddings.structured_query(
+                                table_name=args["table_name"],
+                                filter_json=f_json,
+                                sort_by=args.get("sort_by"),
+                                order=args.get("order", "DESC"),
+                                limit=args.get("limit", 5),
+                                user_id=user_id # <--- PASS SECURITY CONTEXT
+                            )
+                            content_str = json.dumps(results)
+                        except Exception as tool_e:
+                            print(f"[Tool Execution Error] {str(tool_e)}")
+                            content_str = f"Error executing query_database: {str(tool_e)}"
+
+                        tool_outputs.append({
+                            "tool_call_id": tool_call.id,
+                            "role": "tool",
+                            "name": "query_database",
+                            "content": content_str
+                        })
+            except Exception as e:
+                print(f"[Tool Handler FATAL] {str(e)}")
+                # Fail gracefully if import/context fails
+                tool_outputs = [{
+                    "tool_call_id": msg.tool_calls[0].id,
+                    "role": "tool",
+                    "name": "query_database",
+                    "content": f"Critical System Error: {str(e)}"
+                }]
             
             # 3. Second Call (Feed back results)
+            # Re-construct messages list
             # Re-construct messages list
             messages = [
                 {"role": "system", "content": system_prompt},
