@@ -110,7 +110,9 @@ class LLMService:
             "You are an Active Database Researcher & AI Assistant. "
             "Your Primary Source of Truth is the DATABASE, not the screen. "
             "If the user asks about Scenarios, Graphs, or Production, you MUST use the `query_database` tool to fetch the real data. "
-            "Do not be lazy. Search for the data."
+            "Do not be lazy. Search for the data. "
+            "When answering, provide DEEP ENGINEERING ANALYSIS. Identify outliers, correlations, and risks. "
+            "Do NOT simply output the raw data rows."
         )
 
         # Define Tool
