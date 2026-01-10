@@ -58,4 +58,4 @@ async def startup_event():
 
 @app.get("/")
 async def root():
-    return {"message": "RPTool AI Module is running. Access endpoints at /chat, /summary, /graph."}
+    return {"message": "RPTool AI Module v1.1 (Graph Enabled)"}
