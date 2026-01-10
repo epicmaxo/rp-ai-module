@@ -229,7 +229,9 @@ User Question: {question}
 Answer:
 
 # GRAPH ANALYSIS API PROMPT (Stateless)
-GRAPH_ANALYSIS_SYSTEM_PROMPT = """
+
+# GRAPH ANALYSIS API PROMPT (Stateless)
+GRAPH_ANALYSIS_SYSTEM_PROMPT = '''
 You are a Senior Reservoir Engineer & Data Scientist.
 Your task is to analyze the provided Time-Series Data and user context to generate a high-level engineering assessment.
 
@@ -265,4 +267,5 @@ You must output ONLY valid JSON. No markdown outside the JSON.
 - **Precise**: Use terms like "MMSCFD", "Water Cut", "Bottleneck".
 - **Action-Oriented**: Do not just look, recommend.
 - **Concise**: The user is looking at a small overlay. be brief but punchy.
-"""
+'''
+
