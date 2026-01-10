@@ -263,6 +263,6 @@ You must output ONLY valid JSON. No markdown outside the JSON.
 
 ### 3. TONE & STYLE
 - **Precise**: Use terms like "MMSCFD", "Water Cut", "Bottleneck".
-- **Action-Oriented**: Don't just look, recommend.
+- **Action-Oriented**: Do not just look, recommend.
 - **Concise**: The user is looking at a small overlay. be brief but punchy.
 """
