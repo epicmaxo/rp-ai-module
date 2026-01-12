@@ -4,8 +4,8 @@ from .endpoints import chat, summary, graph, ingest, context
 from .middleware.auth import AuthMiddleware
 
 app = FastAPI(
-    title="RPTool AI Module",
-    description="Independent AI module for interpreting RPTool solver outputs and graphs.",
+    title="JRAS-2 AI Module",
+    description="Independent AI module for interpreting JRAS-2 solver outputs and graphs.",
     version="1.0.0"
 )
 
@@ -58,4 +58,4 @@ async def startup_event():
 
 @app.get("/")
 async def root():
-    return {"message": "RPTool AI Module v1.1 (Graph Enabled)"}
+    return {"message": "JRAS-2 AI Module v1.1 (Graph Enabled)"}

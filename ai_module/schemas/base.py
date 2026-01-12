@@ -6,4 +6,4 @@ class BaseMetadata(BaseModel):
     model_config = ConfigDict(extra="ignore")  # robust to extra fields from backend
 
     description: Optional[str] = None
-    source_system: str = "RPTool-Backend"
+    source_system: str = "JRAS-2-Backend"

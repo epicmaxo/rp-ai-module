@@ -1,4 +1,4 @@
-# RPTool Domain Knowledge Base
+# JRAS-2 Domain Knowledge Base
 # This module contains the exact technical guidance for the AI to understand solver logic,
 # alarms, relationships, and real-world stakes.
 
