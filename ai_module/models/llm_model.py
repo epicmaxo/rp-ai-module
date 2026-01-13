@@ -220,6 +220,18 @@ class LLMService:
             
         return {"answer": content}
 
+    def _downsample_data(self, data: List[Dict[str, Any]], max_points: int = 300) -> List[Dict[str, Any]]:
+        """
+        Downsample data to ensure it fits within context window.
+        Takes every Nth element to preserve trends while reducing count.
+        """
+        if not data or len(data) <= max_points:
+            return data
+            
+        step = len(data) // max_points
+        # Use slicing with step
+        return data[::step][:max_points]
+
     async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Stateless Graph Analysis using GPT-4o.
@@ -229,7 +241,12 @@ class LLMService:
         if not self.client:
             return {"error": "Mock Mode - No API Key"}
 
-        # 1. Use Specialized Prompt
+        # 1. Optimize Payload Size (Prevent Context Overflow)
+        if "data" in request_data and isinstance(request_data["data"], list):
+            # Downsample to ~300 points to keep tokens safe even with verbose data
+            request_data["data"] = self._downsample_data(request_data["data"], max_points=300)
+
+        # 2. Use Specialized Prompt
         system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
 
         user_prompt = f"Analyze this dataset:\n{json.dumps(request_data, indent=2)}"
