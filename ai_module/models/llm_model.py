@@ -241,29 +241,48 @@ class LLMService:
         if not self.client:
             return {"error": "Mock Mode - No API Key"}
 
-        # 1. Optimize Payload Size (Prevent Context Overflow)
-        print(f"DEBUG: analyze_graph called. Keys: {list(request_data.keys())}")
+        # --- SAFETY MECHANISM: Token Budget Enforcement ---
+        # GPT-4o has 128k context, but we want to be safe (leave room for response & system prompt)
+        # Target: ~30,000 tokens max for the input is plenty for a graph. 
+        # 146k is absurdly high and wastes money/perf.
+        SAFE_TOKEN_LIMIT = 30000 
         
-        if "data" in request_data:
-            data_val = request_data["data"]
-            print(f"DEBUG: 'data' field type: {type(data_val)}")
-            if isinstance(data_val, list):
-                print(f"DEBUG: Pre-downsample count: {len(data_val)}")
-                # Downsample to ~300 points to keep tokens safe even with verbose data
-                request_data["data"] = self._downsample_data(data_val, max_points=300)
-                print(f"DEBUG: Post-downsample count: {len(request_data['data'])}")
-            else:
-                 print("DEBUG: 'data' is not a list!")
-        else:
-             print("DEBUG: 'data' key missing from request!")
-
-        # 2. Use Specialized Prompt
         system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
+        
+        # 1. Initial Downsample (Optimistic)
+        if "data" in request_data and isinstance(request_data["data"], list):
+            request_data["data"] = self._downsample_data(request_data["data"], max_points=150)
+        
+        # 2. Check Input Size & Emergency Truncate
+        # We assume most tokens come from 'data'.
+        current_data_str = json.dumps(request_data)
+        current_tokens = self.count_tokens(current_data_str)
+        
+        print(f"DEBUG: Graph Payload Tokens: {current_tokens} (Limit: {SAFE_TOKEN_LIMIT})")
+
+        if current_tokens > SAFE_TOKEN_LIMIT:
+            print("WARNING: Payload exceeds safe token limit. Truncating data...")
+            
+            # Strategy: Keep context, nuke the data if we have to.
+            # Try half points
+            if "data" in request_data and isinstance(request_data["data"], list):
+                # Cut to 50 points
+                request_data["data"] = self._downsample_data(request_data["data"], max_points=50)
+                
+                # Re-check
+                current_data_str = json.dumps(request_data)
+                current_tokens = self.count_tokens(current_data_str)
+                print(f"DEBUG: After aggressive cut: {current_tokens}")
+                
+            # If STILL too big (e.g. huge text in description?), hard truncate fields
+            if current_tokens > SAFE_TOKEN_LIMIT:
+                 print("CRITICAL: Still over limit. Removing data payload entirely.")
+                 request_data["data"] = [{"note": "Data removed due to excessive size. Use summary stats only."}]
 
         user_prompt = f"Analyze this dataset:\n{json.dumps(request_data, indent=2)}"
 
         try:
-            # 2. Call LLM with JSON Mode
+            # 3. Call LLM with JSON Mode
             response = await self.client.chat.completions.create(
                 model="gpt-4o",
                 messages=[
@@ -274,7 +293,7 @@ class LLMService:
                 response_format={"type": "json_object"}
             )
             
-            # 3. Parse and Return
+            # 4. Parse and Return
             content = response.choices[0].message.content
             return json.loads(content)
             

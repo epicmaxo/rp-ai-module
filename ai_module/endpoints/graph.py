@@ -37,7 +37,7 @@ async def analyze_graph_endpoint(
             analysis=analysis_json,
             metadata={
                 "processed_records": len(request.data),
-                "model_used": "gpt-4o"
+                "ai_model_name": "gpt-4o"
             }
         )
 

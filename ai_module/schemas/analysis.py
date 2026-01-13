@@ -32,7 +32,7 @@ class AnalysisResult(BaseModel):
 
 class AnalysisMetadata(BaseModel):
     processed_records: int
-    model_used: str
+    ai_model_name: str
 
 class GraphAnalysisResponse(BaseModel):
     status: str = "success"
