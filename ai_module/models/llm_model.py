@@ -242,9 +242,20 @@ class LLMService:
             return {"error": "Mock Mode - No API Key"}
 
         # 1. Optimize Payload Size (Prevent Context Overflow)
-        if "data" in request_data and isinstance(request_data["data"], list):
-            # Downsample to ~300 points to keep tokens safe even with verbose data
-            request_data["data"] = self._downsample_data(request_data["data"], max_points=300)
+        print(f"DEBUG: analyze_graph called. Keys: {list(request_data.keys())}")
+        
+        if "data" in request_data:
+            data_val = request_data["data"]
+            print(f"DEBUG: 'data' field type: {type(data_val)}")
+            if isinstance(data_val, list):
+                print(f"DEBUG: Pre-downsample count: {len(data_val)}")
+                # Downsample to ~300 points to keep tokens safe even with verbose data
+                request_data["data"] = self._downsample_data(data_val, max_points=300)
+                print(f"DEBUG: Post-downsample count: {len(request_data['data'])}")
+            else:
+                 print("DEBUG: 'data' is not a list!")
+        else:
+             print("DEBUG: 'data' key missing from request!")
 
         # 2. Use Specialized Prompt
         system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
