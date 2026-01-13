@@ -241,48 +241,51 @@ class LLMService:
         if not self.client:
             return {"error": "Mock Mode - No API Key"}
 
-        # --- SAFETY MECHANISM: Token Budget Enforcement ---
-        # GPT-4o has 128k context, but we want to be safe (leave room for response & system prompt)
-        # Target: ~30,000 tokens max for the input is plenty for a graph. 
-        # 146k is absurdly high and wastes money/perf.
-        SAFE_TOKEN_LIMIT = 30000 
+        # --- STEP 1: STRICT PAYLOAD SANITIZATION ---
+        # The user reported that "whole app payload" might be getting sent.
+        # We explicitly specificy ONLY what the AI needs.
+        sanitized_payload = {
+            "graph_context": request_data.get("graph_context", {}),
+            "data": [] 
+        }
+
+        # Add optional user message if present
+        if request_data.get("message"):
+            sanitized_payload["message"] = request_data["message"]
+
+        # --- STEP 2: DATA EXTRACTION & DOWNSAMPLING ---
+        raw_data = request_data.get("data", [])
         
-        system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
+        # Ensure raw_data is a list
+        if not isinstance(raw_data, list):
+            raw_data = []
+
+        # Initial Optimistic Downsample (Target ~150 points)
+        sanitized_payload["data"] = self._downsample_data(raw_data, max_points=150)
         
-        # 1. Initial Downsample (Optimistic)
-        if "data" in request_data and isinstance(request_data["data"], list):
-            request_data["data"] = self._downsample_data(request_data["data"], max_points=150)
+        # --- STEP 3: TOKEN BUDGET ENFORCEMENT ---
+        SAFE_TOKEN_LIMIT = 25000  # Conservative limit
         
-        # 2. Check Input Size & Emergency Truncate
-        # We assume most tokens come from 'data'.
-        current_data_str = json.dumps(request_data)
+        current_data_str = json.dumps(sanitized_payload)
         current_tokens = self.count_tokens(current_data_str)
         
-        print(f"DEBUG: Graph Payload Tokens: {current_tokens} (Limit: {SAFE_TOKEN_LIMIT})")
-
+        # Recursive Reduction if overhead is still too high
         if current_tokens > SAFE_TOKEN_LIMIT:
-            print("WARNING: Payload exceeds safe token limit. Truncating data...")
+            print(f"WARNING: Payload tokens {current_tokens} > {SAFE_TOKEN_LIMIT}. Reducing...")
             
-            # Strategy: Keep context, nuke the data if we have to.
-            # Try half points
-            if "data" in request_data and isinstance(request_data["data"], list):
-                # Cut to 50 points
-                request_data["data"] = self._downsample_data(request_data["data"], max_points=50)
-                
-                # Re-check
-                current_data_str = json.dumps(request_data)
-                current_tokens = self.count_tokens(current_data_str)
-                print(f"DEBUG: After aggressive cut: {current_tokens}")
-                
-            # If STILL too big (e.g. huge text in description?), hard truncate fields
-            if current_tokens > SAFE_TOKEN_LIMIT:
-                 print("CRITICAL: Still over limit. Removing data payload entirely.")
-                 request_data["data"] = [{"note": "Data removed due to excessive size. Use summary stats only."}]
+            # Cut to 50 points
+            sanitized_payload["data"] = self._downsample_data(raw_data, max_points=50)
+            
+            # Check again
+            if self.count_tokens(json.dumps(sanitized_payload)) > SAFE_TOKEN_LIMIT:
+                 print("CRITICAL: Still over limit. Drop data, keep context.")
+                 sanitized_payload["data"] = [{"note": "Data omitted. Use graph_context description."}]
 
-        user_prompt = f"Analyze this dataset:\n{json.dumps(request_data, indent=2)}"
+        # --- STEP 4: CALL LLM ---
+        system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
+        user_prompt = f"Analyze this dataset:\n{json.dumps(sanitized_payload, indent=2)}"
 
         try:
-            # 3. Call LLM with JSON Mode
             response = await self.client.chat.completions.create(
                 model="gpt-4o",
                 messages=[
@@ -293,7 +296,6 @@ class LLMService:
                 response_format={"type": "json_object"}
             )
             
-            # 4. Parse and Return
             content = response.choices[0].message.content
             return json.loads(content)
             

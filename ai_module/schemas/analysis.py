@@ -15,6 +15,7 @@ class GraphAnalysisRequest(BaseModel):
     session_id: str = Field(..., description="Session UUID")
     graph_context: GraphContext
     data: List[Dict[str, Any]] = Field(..., description="Array of data points (e.g., date, value, capacity)")
+    message: Optional[str] = Field(default=None, description="Specific user question or instruction for analysis")
     parameters: Optional[Dict[str, Any]] = Field(default={}, description="Optional params like focus_area, temperature")
 
 # --- Response Schemas ---
