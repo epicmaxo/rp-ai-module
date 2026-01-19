@@ -222,15 +222,54 @@ class LLMService:
 
     def _downsample_data(self, data: List[Dict[str, Any]], max_points: int = 300) -> List[Dict[str, Any]]:
         """
-        Downsample data to ensure it fits within context window.
-        Takes every Nth element to preserve trends while reducing count.
+        Smart Downsampling (Min-Max Bucketing).
+        Instead of slicing, we divide into buckets and pick Min and Max from each.
+        This preserves outliers (spikes/drops) which are critical for engineering analysis.
         """
         if not data or len(data) <= max_points:
             return data
+
+        # If data is not numerical (e.g. list of strings), fall back to slicing
+        if not all(isinstance(x, dict) and "value" in x for x in data):
+             step = len(data) // max_points
+             return data[::step][:max_points]
+
+        # Smart Bucketing
+        # We want `max_points` total. So we need `max_points / 2` buckets (since we take min & max).
+        num_buckets = max(1, max_points // 2)
+        bucket_size = len(data) / num_buckets
+        
+        downsampled = []
+        
+        for i in range(num_buckets):
+            start_idx = int(i * bucket_size)
+            end_idx = int((i + 1) * bucket_size)
+            bucket = data[start_idx:end_idx]
             
-        step = len(data) // max_points
-        # Use slicing with step
-        return data[::step][:max_points]
+            if not bucket:
+                continue
+                
+            # Find Min and Max entries in this bucket based on 'value'
+            # We assume 'value' is the key metric.
+            try:
+                min_item = min(bucket, key=lambda x: float(x.get("value", 0)))
+                max_item = max(bucket, key=lambda x: float(x.get("value", 0)))
+                
+                # Append both (sort by date/index later if needed, but usually just appending order works for trends)
+                # To keep time order, we check their relative positions
+                if bucket.index(min_item) < bucket.index(max_item):
+                    downsampled.append(min_item)
+                    if min_item != max_item:
+                        downsampled.append(max_item)
+                else:
+                    downsampled.append(max_item)
+                    if min_item != max_item:
+                        downsampled.append(min_item)
+            except Exception:
+                # Fallback if values are strings or garbage
+                downsampled.append(bucket[0])
+
+        return downsampled
 
     async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """

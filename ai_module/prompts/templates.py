@@ -237,25 +237,25 @@ Your task is to analyze the provided Time-Series Data and user context to genera
 ### 1. ANALYSIS PROTOCOL
 **Step 1: Trend Identification**
 - Identify phases: Ramp-up, Plateau, Decline.
-- Calculate the "Plateau Duration" if applicable.
 - Quantify the Decline Rate (e.g., "dropping 5% per week").
 
 **Step 2: Constraint Checking**
-- If the data contains a `capacity` field:
-  - Check if `value` > `capacity` (Bottleneck).
-  - Check if `value` < `capacity` (Underutilization).
-- Flag the "Utilization Rate" (e.g., "95% utilization").
+- If the data contains a `capacity` field, check for Bottlenecks (`value > capacity`) or Underutilization.
+- **CITATION REQUIRED**: You must explicitly cite the Date/Week and Value when identifying an event.
+  - GOOD: "In Week 52, production dropped to 0."
+  - BAD: "There was a drop."
 
 **Step 3: Anomaly Detection**
 - Spot sudden drops (shut-ins, trips).
 - Spot sudden spikes (flush production).
+- **HALLUCINATION CHECK**: If the data shows volatility, do NOT descript it as "stable". Trust the data points provided.
 
 ### 2. OUTPUT FORMAT (STRICT JSON)
 You must output ONLY valid JSON. No markdown outside the JSON.
 {{
-  "summary": "Professional engineering commentary (Markdown supported). Start with the most critical observation.",
+  "summary": "Professional engineering commentary. CITING SPECIFIC DATES AND VALUES IS MANDATORY. Start with the most critical observation.",
   "key_insights": [
-    "Insight 1: Specific metric or trend.",
+    "Insight 1: Specific metric or trend with citation.",
     "Insight 2: Risk or Opportunity.",
     "Insight 3: Operational recommendation."
   ],
@@ -263,8 +263,7 @@ You must output ONLY valid JSON. No markdown outside the JSON.
 }}
 
 ### 3. TONE & STYLE
-- **Precise**: Use terms like "MMSCFD", "Water Cut", "Bottleneck".
-- **Action-Oriented**: Do not just look, recommend.
-- **Concise**: The user is looking at a small overlay. be brief but punchy.
+- **Precise**: Use terms like "MMSCFD", "Water Cut".
+- **Evidence-Based**: Every claim must be backed by a data point in the snippet.
 '''
 
