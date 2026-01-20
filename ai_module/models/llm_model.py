@@ -301,55 +301,9 @@ class LLMService:
             
         return "\n".join(csv_lines)
 
-    def _render_graph_to_image(self, data: List[Dict[str, Any]], title: str, x_label: str, y_label: str) -> str:
-        """
-        Ghost Renderer: Draws the graph in memory using matplotlib and returns Base64 image.
-        """
-        try:
-            import matplotlib.pyplot as plt
-            import io
-            import base64
-            
-            # Setup data
-            dates = [str(x.get("date") or x.get("year") or i) for i, x in enumerate(data)]
-            
-            # Robust Value Extraction (Handle missing "value" key)
-            values = []
-            for item in data:
-                val = item.get("value")
-                if val is None:
-                    # Search for first number
-                    for k, v in item.items():
-                        if isinstance(v, (int, float)) and not isinstance(v, bool): 
-                            val = v
-                            break
-                values.append(float(val) if val is not None else 0.0)
-            
-            # Use Index if dates are just years and repetitive
-            x_points = range(len(values))
-            
-            plt.figure(figsize=(10, 6))
-            plt.plot(x_points, values, marker='o', linestyle='-', color='b')
-            plt.title(title)
-            plt.xlabel(x_label)
-            plt.ylabel(y_label)
-            plt.grid(True)
-            
-            # Save to buffer
-            buf = io.BytesIO()
-            plt.savefig(buf, format='png')
-            buf.seek(0)
-            img_str = base64.b64encode(buf.read()).decode('utf-8')
-            plt.close()
-            
-            return img_str
-        except Exception as e:
-            print(f"Ghost Render Error: {e}")
-            return ""
-
     async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Stateless Graph Analysis using Vision (Ghost Rendering).
+        Stateless Graph Analysis V5 (Mental Plot Strategy).
         Input: Raw JSON data + Metadata
         Output: Structured Analysis JSON
         """
@@ -365,71 +319,65 @@ class LLMService:
                 "trend_direction": "stable"
             }
             
-        # --- CORRECTION LOGIC (Keep the Cumulative Fix) ---
         g_ctx = request_data.get("graph_context", {})
         graph_desc = g_ctx.get("graph_description", "Unknown Graph")
-        print(f"DEBUG: STARTING ANALYSIS FOR GRAPH: '{graph_desc}'")
+        print(f"DEBUG: STARTING ANALYSIS [V5 MENTAL PLOT] FOR: '{graph_desc}'")
         
         y_label = g_ctx.get("y_axis_label", "Value")
+
+        # --- STEP 1.5: AUTO-CORRECTION (Cumulative -> Rate) ---
         if "rate" in y_label.lower() or "mmscfd" in y_label.lower() or "bpd" in y_label.lower():
-             # Check if Strictly/Mostly Increasing
              try:
                  values = [float(x.get("value", 0)) for x in raw_data if isinstance(x.get("value"), (int, float))]
                  if len(values) > 10:
-                     # Robust Heuristic: >85% steps are increasing
                      increases = 0
                      for i in range(len(values)-1):
-                         if values[i+1] >= values[i]:
-                             increases += 1
-                     
+                         if values[i+1] >= values[i]: increases += 1
                      percent_increasing = increases / (len(values)-1)
                      is_mostly_increasing = percent_increasing > 0.85
                      is_end_max = values[-1] >= max(values) * 0.95
                      
-                     print(f"DEBUG: Y-Label='{y_label}' | Increasing={percent_increasing:.1%} | EndMax={is_end_max}")
-                     print(f"DEBUG: Values Sample: {values[:5]} ... {values[-5:]}")
+                     print(f"DEBUG: Y-Label='{y_label}' | Increasing={percent_increasing:.1%}")
 
                      if is_mostly_increasing and is_end_max:
-                         print(f"GRAPH V3: Detected CUMULATIVE data ({percent_increasing:.1%} increasing). Auto-Deriving Rate.")
+                         print(f"GRAPH V5: Detected CUMULATIVE data. Auto-Deriving Rate.")
                          raw_data = self._derive_rate_from_cumulative(raw_data)
-                     else:
-                         print("GRAPH V3: Correction Skipped (Data does not look Cumulative enough)")
              except Exception as e:
                  print(f"Correction Logic Error: {e}")
 
-        # --- STEP 2: GHOST RENDER (VISION STRATEGY) ---
-        from ..prompts.templates import GRAPH_ANALYSIS_VISION_SYSTEM_PROMPT
+        # --- STEP 2: PREPARE CSV FOR MENTAL PLOT ---
+        # Target ~100 points for clear mental shape
+        processed_data = self._downsample_data(raw_data, max_points=100)
+        csv_payload = self._to_csv_string(processed_data)
         
-        graph_desc = g_ctx.get("graph_description", "Production Data")
+        # --- STEP 3: CONSTRUCT MENTAL PLOT PROMPT ---
+        from ..prompts.templates import GRAPH_ANALYSIS_MENTAL_MODEL_PROMPT
+        
         x_label = g_ctx.get("x_axis_label", "Date")
+        user_msg = request_data.get("message", "Analyze the trends and anomalies.")
         
-        # Render
-        base64_image = self._render_graph_to_image(raw_data, graph_desc, x_label, y_label)
-        
-        if base64_image:
-            print("GRAPH V3: Vision Strategy Active. Sending Image.")
-            user_msg = request_data.get("message", "Analyze the trends.")
+        user_prompt = (
+             f"### CONTEXT\n"
+             f"Graph: {graph_desc}\n"
+             f"Units: Y={y_label}, X={x_label}\n"
+             f"User Instructions: {user_msg}\n\n"
+             f"### TIME-SERIES CSV\n"
+             f"{csv_payload}"
+        )
+
+        try:
+            response = await self.client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {"role": "system", "content": GRAPH_ANALYSIS_MENTAL_MODEL_PROMPT},
+                    {"role": "user", "content": user_prompt}
+                ],
+                temperature=0.1, # Strict Logic
+                response_format={"type": "json_object"}
+            )
             
-            messages = [
-                {"role": "system", "content": GRAPH_ANALYSIS_VISION_SYSTEM_PROMPT},
-                {"role": "user", "content": [
-                    {"type": "text", "text": f"Context: {graph_desc}\nUser Question: {user_msg}"},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{base64_image}"}}
-                ]}
-            ]
+            return json.loads(response.choices[0].message.content)
             
-            try:
-                response = await self.client.chat.completions.create(
-                    model="gpt-4o", # Vision enabled
-                    messages=messages,
-                    temperature=0.2,
-                    response_format={"type": "json_object"}
-                )
-                return json.loads(response.choices[0].message.content)
-            except Exception as e:
-                print(f"Vision API Error: {e}")
-                # Fallback to CSV strategy below if needed, but for now we trust Vision.
-                raise e
-        
-        # Fallback to CSV if render fails
-        return {"error": "Rendering failed"}
+        except Exception as e:
+            print(f"GRAPH ANALYSIS ERROR: {str(e)}")
+            raise e

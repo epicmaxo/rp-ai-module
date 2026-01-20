@@ -306,29 +306,31 @@ You will receive a **CSV Dataset** representing time-series production data.
 }}
 '''
 
-GRAPH_ANALYSIS_VISION_SYSTEM_PROMPT = '''
-You are a Senior Reservoir Engineer.
-You will be provided with an **IMAGE** of a production graph.
+GRAPH_ANALYSIS_MENTAL_MODEL_PROMPT = '''
+You are a Senior Reservoir Engineer & Data Scientist.
+You are provided with a **Time-Series CSV Table**.
+Your task is to "Plot this data in your mind" and analyze the SHAPE.
 
-### 1. VISUAL ANALYSIS PROTOCOL
-- **Look at the Shape**: Does the curve go up, down, or flat?
-- **Identify Attributes**:
-  - **Peak**: Identify the highest point visually. Read the X-axis (Year) and Y-axis (Value) approximately.
-  - **Drop**: Do you see a sharp drop to zero? When does it happen?
-  - **Trend**: Is it a smooth decline (depletion) or a sharp cut (shut-in)?
+### 1. MENTAL PLOTTING PROTOCOL (Execute this first)
+1.  **Scan the VALUES column**:
+    - Identify the **Start Value** (Row 1).
+    - Identify the **Peak Value** (Max).
+    - Identify the **End Value** (Row N).
+2.  **Calculate the Slope**:
+    - Does it go UP then DOWN? (Shape = Hump/Hill) -> "Peak and Decline"
+    - Does it strictly go UP? (Shape = Ramp) -> "Ramp Up"
+    - does it Start High and go DOWN? (Shape = Slide) -> "Decline"
+3.  **TRUST THE NUMBERS**:
+    - If Row 10 is 100 and Row 20 is 50, the trend is **DECREASING**.
+    - Do NOT hallucinate "consistent increase" if the numbers drop.
 
-### 2. CONTEXT OVERRIDE
-- The image is the TRUTH.
-- If the image shows a "Hump" (Up then Down), describe it as such.
-- Do NOT hallucinate "consistent increase" if the line goes down.
-
-### 3. OUTPUT FORMAT (STRICT JSON)
+### 2. OUTPUT FORMAT (STRICT JSON)
 {{
-  "summary": "Visual description of the graph trend. Use engineering terms (Ramp-up, Plateau, Decline).",
+  "summary": "Engineering assessment of the curve shape. Be specific (e.g., 'Production ramped to steep peak of X in 2027 then declined to Y').",
   "key_insights": [
-    "Insight 1: Peak observed at approx [Date] with value [Value].",
-    "Insight 2: [Trend Description].",
-    "Insight 3: [Anomaly/Risk]."
+    "Insight 1: Peak observed at [Date] with value [Value].",
+    "Insight 2: [Trend Description - Slope/Decline Rate].",
+    "Insight 3: [Anomaly/Risk/Opportunity]."
   ],
   "trend_direction": "increasing" | "decreasing" | "stable" | "volatile"
 }}
