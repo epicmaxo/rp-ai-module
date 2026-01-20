@@ -368,10 +368,26 @@ class LLMService:
         # --- CORRECTION LOGIC (Keep the Cumulative Fix) ---
         g_ctx = request_data.get("graph_context", {})
         y_label = g_ctx.get("y_axis_label", "Value")
-        if "rate" in y_label.lower():
-             # Check strictly increasing... (Shortened for brevity, assume logic from previous step is preserved or we just trust the visual now)
-             # Vision handles shapes naturally, so correction might be less critical but still good.
-             pass
+        if "rate" in y_label.lower() or "mmscfd" in y_label.lower() or "bpd" in y_label.lower():
+             # Check if Strictly/Mostly Increasing
+             try:
+                 values = [float(x.get("value", 0)) for x in raw_data if isinstance(x.get("value"), (int, float))]
+                 if len(values) > 10:
+                     # Robust Heuristic: >85% steps are increasing
+                     increases = 0
+                     for i in range(len(values)-1):
+                         if values[i+1] >= values[i]:
+                             increases += 1
+                     
+                     percent_increasing = increases / (len(values)-1)
+                     is_mostly_increasing = percent_increasing > 0.85
+                     is_end_max = values[-1] >= max(values) * 0.95
+                     
+                     if is_mostly_increasing and is_end_max:
+                         print(f"GRAPH V3: Detected CUMULATIVE data ({percent_increasing:.1%} increasing). Auto-Deriving Rate.")
+                         raw_data = self._derive_rate_from_cumulative(raw_data)
+             except Exception as e:
+                 print(f"Correction Logic Error: {e}")
 
         # --- STEP 2: GHOST RENDER (VISION STRATEGY) ---
         from ..prompts.templates import GRAPH_ANALYSIS_VISION_SYSTEM_PROMPT
