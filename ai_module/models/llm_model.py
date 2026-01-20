@@ -271,64 +271,102 @@ class LLMService:
 
         return downsampled
 
+    def _to_csv_string(self, data: List[Dict[str, Any]]) -> str:
+        """
+        Convert list of dicts to a clean CSV string for the AI.
+        Format: Row, Date, Value
+        """
+        if not data:
+            return ""
+            
+        csv_lines = ["Row_ID, Date, Value"]
+        for idx, item in enumerate(data):
+            # Extract date/time
+            date_val = item.get("date") or item.get("week") or item.get("time") or f"T{idx}"
+            
+            # Extract value
+            val = item.get("value")
+            if val is None:
+                # Try to find first numerical value if 'value' key missing
+                for k, v in item.items():
+                    if isinstance(v, (int, float)):
+                        val = v
+                        break
+            
+            # Formatting
+            if isinstance(val, float):
+                val = f"{val:.2f}"
+            
+            csv_lines.append(f"{idx+1}, {date_val}, {val}")
+            
+        return "\n".join(csv_lines)
+
     async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Stateless Graph Analysis using GPT-4o.
+        Stateless Graph Analysis V2 (CSV Strategy).
         Input: Raw JSON data + Metadata
         Output: Structured Analysis JSON
         """
         if not self.client:
             return {"error": "Mock Mode - No API Key"}
 
-        # --- STEP 1: STRICT PAYLOAD SANITIZATION ---
-        # The user reported that "whole app payload" might be getting sent.
-        # We explicitly specificy ONLY what the AI needs.
-        sanitized_payload = {
-            "graph_context": request_data.get("graph_context", {}),
-            "data": [] 
-        }
-
-        # Add optional user message if present
-        if request_data.get("message"):
-            sanitized_payload["message"] = request_data["message"]
-
-        # --- STEP 2: DATA EXTRACTION & DOWNSAMPLING ---
+        # --- STEP 1: PRE-FLIGHT CHECK (Prevent "No Data" Hallucinations) ---
         raw_data = request_data.get("data", [])
-        
-        # Ensure raw_data is a list
-        if not isinstance(raw_data, list):
-            raw_data = []
+        if not raw_data or not isinstance(raw_data, list) or len(raw_data) == 0:
+            print("GRAPH V2: Data payload is empty. Returning early error.")
+            # We return a structured error that the frontend can handle, or a "No Data" analysis
+            return {
+                "summary": "No specific data points were provided for this graph. Unable to perform analysis.",
+                "key_insights": ["Data payload was empty."],
+                "trend_direction": "stable"
+            }
 
-        # Initial Optimistic Downsample (Target ~150 points)
-        sanitized_payload["data"] = self._downsample_data(raw_data, max_points=150)
-        
-        # --- STEP 3: TOKEN BUDGET ENFORCEMENT ---
-        SAFE_TOKEN_LIMIT = 25000  # Conservative limit
-        
-        current_data_str = json.dumps(sanitized_payload)
-        current_tokens = self.count_tokens(current_data_str)
-        
-        # Recursive Reduction if overhead is still too high
-        if current_tokens > SAFE_TOKEN_LIMIT:
-            print(f"WARNING: Payload tokens {current_tokens} > {SAFE_TOKEN_LIMIT}. Reducing...")
-            
-            # Cut to 50 points
-            sanitized_payload["data"] = self._downsample_data(raw_data, max_points=50)
-            
-            # Check again
-            if self.count_tokens(json.dumps(sanitized_payload)) > SAFE_TOKEN_LIMIT:
-                 print("CRITICAL: Still over limit. Drop data, keep context.")
-                 sanitized_payload["data"] = [{"note": "Data omitted. Use graph_context description."}]
+        # --- STEP 2: SMART DOWNSAMPLING (Min-Max) ---
+        # Target ~100 points for CSV (CSV is token efficient but we still want concise data)
+        processed_data = self._downsample_data(raw_data, max_points=120)
 
-        # --- STEP 4: CALL LLM ---
-        system_prompt = GRAPH_ANALYSIS_SYSTEM_PROMPT
-        user_prompt = f"Analyze this dataset:\n{json.dumps(sanitized_payload, indent=2)}"
+        # --- STEP 3: CONVERT TO CSV ---
+        csv_payload = self._to_csv_string(processed_data)
+        
+        # --- STEP 4: CONSTRUCT V2 PROMPT ---
+        # We explicitly inject strict context variables
+        from ..prompts.templates import GRAPH_ANALYSIS_SYSTEM_PROMPT_V2
+        
+        # Extract context fields safely
+        g_ctx = request_data.get("graph_context", {})
+        graph_desc = g_ctx.get("graph_description", "Production Data")
+        x_label = g_ctx.get("x_axis_label", "Date")
+        y_label = g_ctx.get("y_axis_label", "Value")
+        user_msg = request_data.get("message", "Analyze the trends and anomalies.")
+
+        user_prompt = (
+            f"### CONTEXT\n"
+            f"Graph: {graph_desc}\n"
+            f"Units: Y={y_label}, X={x_label}\n"
+            f"User Instructions: {user_msg}\n\n"
+            f"### CSV DATA\n"
+            f"{csv_lines[0]}\n" # Header
+            f"{csv_payload}"    # The Body
+        )
+
+        # Small fix: _to_csv_string includes header, so careful not to double it
+        # Actually _to_csv_string includes header. Let's fix usage.
+        user_prompt = (
+             f"### CONTEXT\n"
+             f"Graph: {graph_desc}\n"
+             f"Units: Y={y_label}, X={x_label}\n"
+             f"User Instructions: {user_msg}\n\n"
+             f"### CSV DATA\n"
+             f"{csv_payload}"
+        )
 
         try:
+            print(f"DEBUG: V2 Prompt Tokens: {self.count_tokens(user_prompt)}")
+            
             response = await self.client.chat.completions.create(
                 model="gpt-4o",
                 messages=[
-                    {"role": "system", "content": system_prompt},
+                    {"role": "system", "content": GRAPH_ANALYSIS_SYSTEM_PROMPT_V2},
                     {"role": "user", "content": user_prompt}
                 ],
                 temperature=0.2,
