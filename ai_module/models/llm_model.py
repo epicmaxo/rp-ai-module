@@ -340,18 +340,6 @@ class LLMService:
         user_msg = request_data.get("message", "Analyze the trends and anomalies.")
 
         user_prompt = (
-            f"### CONTEXT\n"
-            f"Graph: {graph_desc}\n"
-            f"Units: Y={y_label}, X={x_label}\n"
-            f"User Instructions: {user_msg}\n\n"
-            f"### CSV DATA\n"
-            f"{csv_lines[0]}\n" # Header
-            f"{csv_payload}"    # The Body
-        )
-
-        # Small fix: _to_csv_string includes header, so careful not to double it
-        # Actually _to_csv_string includes header. Let's fix usage.
-        user_prompt = (
              f"### CONTEXT\n"
              f"Graph: {graph_desc}\n"
              f"Units: Y={y_label}, X={x_label}\n"
