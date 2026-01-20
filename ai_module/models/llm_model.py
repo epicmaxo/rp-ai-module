@@ -383,9 +383,14 @@ class LLMService:
                      is_mostly_increasing = percent_increasing > 0.85
                      is_end_max = values[-1] >= max(values) * 0.95
                      
+                     print(f"DEBUG: Y-Label='{y_label}' | Increasing={percent_increasing:.1%} | EndMax={is_end_max}")
+                     print(f"DEBUG: Values Sample: {values[:5]} ... {values[-5:]}")
+
                      if is_mostly_increasing and is_end_max:
                          print(f"GRAPH V3: Detected CUMULATIVE data ({percent_increasing:.1%} increasing). Auto-Deriving Rate.")
                          raw_data = self._derive_rate_from_cumulative(raw_data)
+                     else:
+                         print("GRAPH V3: Correction Skipped (Data does not look Cumulative enough)")
              except Exception as e:
                  print(f"Correction Logic Error: {e}")
 
