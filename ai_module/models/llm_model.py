@@ -301,6 +301,33 @@ class LLMService:
             
         return "\n".join(csv_lines)
 
+    def _derive_rate_from_cumulative(self, data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Convert Cumulative Data (Total) to Rate Data (Daily/Weekly) by taking the delta.
+        """
+        if not data or len(data) < 2:
+            return data
+            
+        rate_data = []
+        # Keep first point as is or 0? Usually 0 rate at start.
+        rate_data.append({**data[0], "value": 0}) 
+        
+        for i in range(1, len(data)):
+            curr = data[i]
+            prev = data[i-1]
+            try:
+                val_curr = float(curr.get("value", 0))
+                val_prev = float(prev.get("value", 0))
+                delta = val_curr - val_prev
+                
+                # If negative, it might not be cumulative? But bad data happens. 
+                # We assume delta is the rate.
+                rate_data.append({**curr, "value": max(0, delta)})
+            except:
+                rate_data.append(curr)
+                
+        return rate_data
+
     async def analyze_graph(self, request_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Stateless Graph Analysis V2 (CSV Strategy).
@@ -320,6 +347,27 @@ class LLMService:
                 "key_insights": ["Data payload was empty."],
                 "trend_direction": "stable"
             }
+
+        # --- STEP 1.5: CUMULATIVE VS RATE AUTO-CORRECTION ---
+        # Heuristic: If Label says "Rate" but Data is Monotonically Increasing -> It's likely Cumulative.
+        g_ctx = request_data.get("graph_context", {})
+        y_label = g_ctx.get("y_axis_label", "").lower()
+        graph_desc = g_ctx.get("graph_description", "").lower()
+        
+        is_rate_graph = any(kw in y_label or kw in graph_desc for kw in ["rate", "daily", "mmscfd", "bpd", "per day"])
+        
+        # Check if strictly increasing (allow small noise)
+        try:
+            values = [float(x.get("value", 0)) for x in raw_data if isinstance(x.get("value"), (int, float))]
+            if len(values) > 10:
+                is_increasing = all(values[i] <= values[i+1] for i in range(len(values)-1))
+                is_end_max = values[-1] >= max(values) * 0.95
+                
+                if is_rate_graph and is_increasing and is_end_max:
+                    print("GRAPH V2: Detected CUMULATIVE data for RATE graph. Auto-Deriving.")
+                    raw_data = self._derive_rate_from_cumulative(raw_data)
+        except Exception as e:
+            print(f"Correction Check Failed: {e}")
 
         # --- STEP 2: SMART DOWNSAMPLING (Min-Max) ---
         # Target ~100 points for CSV (CSV is token efficient but we still want concise data)
