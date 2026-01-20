@@ -367,6 +367,9 @@ class LLMService:
             
         # --- CORRECTION LOGIC (Keep the Cumulative Fix) ---
         g_ctx = request_data.get("graph_context", {})
+        graph_desc = g_ctx.get("graph_description", "Unknown Graph")
+        print(f"DEBUG: STARTING ANALYSIS FOR GRAPH: '{graph_desc}'")
+        
         y_label = g_ctx.get("y_axis_label", "Value")
         if "rate" in y_label.lower() or "mmscfd" in y_label.lower() or "bpd" in y_label.lower():
              # Check if Strictly/Mostly Increasing
