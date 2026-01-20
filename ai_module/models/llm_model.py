@@ -360,11 +360,23 @@ class LLMService:
         try:
             values = [float(x.get("value", 0)) for x in raw_data if isinstance(x.get("value"), (int, float))]
             if len(values) > 10:
-                is_increasing = all(values[i] <= values[i+1] for i in range(len(values)-1))
+                # OLD STRICT: is_increasing = all(values[i] <= values[i+1] for i in range(len(values)-1))
+                
+                # ROBUST: Count how many steps go UP vs DOWN
+                increases = 0
+                for i in range(len(values)-1):
+                    if values[i+1] >= values[i]:
+                        increases += 1
+                
+                # If 90% of steps are increasing, it's cumulative enough
+                percent_increasing = increases / (len(values)-1)
+                is_mostly_increasing = percent_increasing > 0.85
+                
+                # Also check if it ends high (Cumulative always ends at Max or near it)
                 is_end_max = values[-1] >= max(values) * 0.95
                 
-                if is_rate_graph and is_increasing and is_end_max:
-                    print("GRAPH V2: Detected CUMULATIVE data for RATE graph. Auto-Deriving.")
+                if is_rate_graph and is_mostly_increasing and is_end_max:
+                    print(f"GRAPH V2: Detected CUMULATIVE data ({percent_increasing:.1%} increasing). Auto-Deriving Rate.")
                     raw_data = self._derive_rate_from_cumulative(raw_data)
         except Exception as e:
             print(f"Correction Check Failed: {e}")
