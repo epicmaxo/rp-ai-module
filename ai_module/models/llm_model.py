@@ -312,7 +312,18 @@ class LLMService:
             
             # Setup data
             dates = [str(x.get("date") or x.get("year") or i) for i, x in enumerate(data)]
-            values = [float(x.get("value", 0)) for x in data]
+            
+            # Robust Value Extraction (Handle missing "value" key)
+            values = []
+            for item in data:
+                val = item.get("value")
+                if val is None:
+                    # Search for first number
+                    for k, v in item.items():
+                        if isinstance(v, (int, float)) and not isinstance(v, bool): 
+                            val = v
+                            break
+                values.append(float(val) if val is not None else 0.0)
             
             # Use Index if dates are just years and repetitive
             x_points = range(len(values))
